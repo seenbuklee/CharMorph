@@ -30,7 +30,7 @@ from .global_logger import logger
 
 # Move the drivers import inside functions that need it to break circular imports
 def get_drivers_module():
-    from . import drivers
+    from .lib import drivers
     return drivers
 
 

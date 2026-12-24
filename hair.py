@@ -20,6 +20,7 @@
 
 import random
 import bpy, bmesh # pylint: disable=import-error
+import numpy
 
 from .lib import utils
 from .lib.charlib import library, empty_char
@@ -113,21 +114,95 @@ def create_scalp(name, char, vgi):
     return obj
 
 
+def _create_hair_vgroup(obj):
+    """Create a 'hair' vertex group masked to the scalp when the character data has none.
+
+    Prefers the artist-authored 'HairAO' point mask (0/1 scalp mask present on modern
+    characters like Vitruvian); falls back to a geometric scalp estimate (top/back of the
+    head above the neck, face excluded).
+    """
+    me = obj.data
+    n = len(me.vertices)
+    weights = None
+
+    attr = me.attributes.get("HairAO")
+    if attr is not None and attr.domain == "POINT" and attr.data_type in ("FLOAT_COLOR", "BYTE_COLOR") and len(attr.data) == n:
+        col = numpy.empty(n * 4, dtype=numpy.float32)
+        attr.data.foreach_get("color", col)
+        r = col[0::4]
+        if int((r > 0.25).sum()) > 8:
+            weights = numpy.clip(r, 0.0, 1.0)
+
+    if weights is None:
+        co = numpy.empty(n * 3, dtype=numpy.float32)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        z = co[:, 2]
+        zmin, zmax = float(z.min()), float(z.max())
+        H = max(zmax - zmin, 1e-6)
+        # neck height: narrowest central x-width slice between 78% and 93% of the
+        # body height (ignore arms: only use verts near the centre axis for the width)
+        z_neck = None
+        best = None
+        central = numpy.abs(co[:, 0]) < 0.22 * H
+        for i in range(1, 31):
+            zz = zmin + (0.78 + 0.15 * i / 30.0) * H
+            band = co[central & (z > zz - 0.01 * H) & (z < zz + 0.01 * H)]
+            if len(band) < 10:
+                continue
+            w = float(band[:, 0].max() - band[:, 0].min())
+            if best is None or w < best:
+                best = w
+                z_neck = zz
+        if z_neck is None:
+            z_neck = zmin + 0.88 * H
+        sel = z > z_neck
+        head = co[sel]
+        y_front = float(head[:, 1].min())
+        y_back = float(head[:, 1].max())
+        depth = y_back - y_front
+        # Characters face -Y: scalp is the back/top of the skull, face is excluded; crown always kept
+        mask = sel & ((co[:, 1] > y_front + 0.30 * depth) | (z > zmin + 0.95 * H))
+        weights = mask.astype(numpy.float32)
+
+    # Keep the front hairline (forehead/bangs area) free so short default hair
+    # doesn't hang over the face: trim the frontmost strip of the scalp mask.
+    co = numpy.empty(n * 3, dtype=numpy.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    sel = weights > 0.01
+    if sel.any():
+        ys = co[sel, 1]
+        y_front = float(ys.min())
+        y_back = float(ys.max())
+        y_cut = y_front + 0.35 * (y_back - y_front)
+        weights[(co[:, 1] <= y_cut)] = 0.0
+
+    vg = obj.vertex_groups.new(name="hair")
+    idx = numpy.nonzero(weights > 0.01)[0]
+    for i in idx:
+        vg.add([int(i)], float(weights[i]), "REPLACE")
+    logger.info("Created 'hair' vertex group from scalp mask (%d vertices)", len(idx))
+    return vg.name
+
+
+def find_hair_vgroup(obj, l1=""):
+    if "hair_" + l1 in obj.vertex_groups:
+        return "hair_" + l1
+    if "hair" in obj.vertex_groups:
+        return "hair"
+    for g in obj.vertex_groups:
+        if g.name.startswith("hair_"):
+            return g.name
+    return _create_hair_vgroup(obj)
+
+
 def create_default_hair(context, obj, char, scalp):
     l1 = ""
     wm = context.window_manager
     if hasattr(wm, "chartype"):
         l1 = wm.chartype
-    vg = None
-    if "hair_" + l1 in obj.vertex_groups:
-        vg = "hair_" + l1
-    elif "hair" in obj.vertex_groups:
-        vg = "hair"
-    else:
-        for g in obj.vertex_groups:
-            if g.name.startswith("hair_"):
-                vg = g.name
-                break
+    vg = find_hair_vgroup(obj, l1)
 
     if scalp and vg:
         obj = create_scalp("hair_default", obj, obj.vertex_groups[vg].index)
@@ -135,11 +210,16 @@ def create_default_hair(context, obj, char, scalp):
     hair = obj.modifiers.new("hair_default", 'PARTICLE_SYSTEM').particle_system
 
     s = hair.settings
-    s.hair_length = char.default_hair_length
+    # Short cropped default hair: cap the length so the radial hair growth doesn't
+    # turn into a big ball, and add slight waviness so it doesn't look like a helmet.
+    s.hair_length = min(char.default_hair_length, 0.05)
     s.type = 'HAIR'
     s.child_type = 'INTERPOLATED'
     s.create_long_hair_children = True
-    s.root_radius = 0.01
+    s.root_radius = 0.006
+    s.kink = 'WAVE'
+    s.kink_amplitude = 0.005
+    s.kink_frequency = 2.0
     s.material = get_material_slot(obj, "hair_default", wm.charmorph_ui.hair_color)
     if vg:
         hair.vertex_group_density = vg
@@ -153,7 +233,7 @@ def fit_all_hair(char):
     has_fit = False
     has_fit |= fitter.fit_obj_hair(char)
     for asset in fitter.get_assets():
-        has_fit |= fitter.fit_obj_hair(asset)
+        has_fit |= fitter.fit_obj_hair(asset.obj)
     t.time("hair_fit")
     return has_fit
 
