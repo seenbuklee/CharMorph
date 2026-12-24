@@ -33,49 +33,73 @@ library = None
 
 # The 'config.json' file is stored in the same directory as this file. [i.e. /lib]
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "config.json")
+# The data directory is also remembered in Blender's user config directory, so the
+# CharMorph data path survives reinstalling/updating the add-on (which replaces the
+# add-on folder and its lib/config.json).
+def _user_config_file():
+    try:
+        cfg = bpy.utils.user_resource('CONFIG')
+    except Exception:
+        cfg = None
+    if cfg:
+        return os.path.join(cfg, "charmorph_config.json")
+    return CONFIG_FILE
+
+USER_CONFIG_FILE = _user_config_file()
+
+def _read_data_dir(config_file):
+    if not os.path.exists(config_file):
+        return None
+    try:
+        with open(config_file, "r") as f:
+            config = json.load(f)
+            data_dir = config.get("data_dir")
+            if data_dir and data_dir.strip():
+                return data_dir
+    except (json.JSONDecodeError, IOError):
+        pass
+    return None
+
+def _write_data_dir(config_file, path):
+    os.makedirs(os.path.dirname(config_file), exist_ok=True)
+    with open(config_file, "w") as f:
+        json.dump({"data_dir": path}, f)
+    logger.debug("Data directory (in %s) updated to %s", config_file, path)
 
 """
 Update the data directory in the config.json file.
 """
 def set_dir_data_path(path):
-    config = {"data_dir": path}
-    os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
-    with open(CONFIG_FILE, "w") as config_file:
-        json.dump(config, config_file)
-        logger.debug("Data directory (in the config.json file) updated to %s", path)
+    _write_data_dir(USER_CONFIG_FILE, path)
+    if CONFIG_FILE != USER_CONFIG_FILE:
+        _write_data_dir(CONFIG_FILE, path)
 
 
 """
-This will always return a valid data directory, either the default or the one saved in the confog.json file - so no need 
+This will always return a valid data directory, either the default or the one saved in the config.json file - so no need
 to check for None in any subsequent calls.
 """
 def get_data_dir_path():
     # Default 'data' directory is directly under the CharMorph root directory - which is one level above the 'lib' directory
     default_data_dir = os.path.realpath(os.path.join(os.path.dirname(os.path.dirname(CONFIG_FILE)), "data"))
 
-    # Check if config file exists, get the data_dir value and return it if it's valid
-    if os.path.exists(CONFIG_FILE):
-        try:
-            with open(CONFIG_FILE, "r") as config_file:
-                config = json.load(config_file)
-                data_dir = config.get("data_dir")
-                
-                # Check if data_dir exists and is not empty
-                if data_dir and data_dir.strip():
-                    logger.debug("Data directory loaded from config.json: %s", data_dir)
-                    return data_dir
-        except (json.JSONDecodeError, IOError):
-            # Handle case where file exists but is invalid JSON or other IO error
-            pass
-    
+    # Check the persistent user config first (survives add-on reinstall), then the legacy add-on config
+    for config_file in (USER_CONFIG_FILE, CONFIG_FILE):
+        data_dir = _read_data_dir(config_file)
+        if data_dir:
+            logger.debug("Data directory loaded from %s: %s", config_file, data_dir)
+            if config_file != CONFIG_FILE:
+                # Keep the legacy in-add-on config in sync
+                _write_data_dir(CONFIG_FILE, data_dir)
+            return data_dir
+
     # Create the default data directory
     os.makedirs(default_data_dir, exist_ok=True)
-    
-    # Write the default path to the config file
-    with open(CONFIG_FILE, "w") as config_file:
-        logger.debug("Data directory was not found in the config.json. Set it to the default: %s", default_data_dir)
-        json.dump({"data_dir": default_data_dir}, config_file, indent=4)
-    
+
+    # Write the default path to both config files
+    logger.debug("Data directory was not found in the config.json. Set it to the default: %s", default_data_dir)
+    set_dir_data_path(default_data_dir)
+
     return default_data_dir
 
 def load_data_dir(path, target_ext):
