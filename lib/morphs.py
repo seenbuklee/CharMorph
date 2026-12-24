@@ -333,6 +333,7 @@ class MorphImporter:
             return None
 
         sk = self.obj.shape_key_add(name=prefix + morph.name, from_mix=False)
+        sk.value = 0
         sk.slider_min = morph.min
         sk.slider_max = morph.max
         return sk

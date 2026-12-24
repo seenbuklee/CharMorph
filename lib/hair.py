@@ -17,12 +17,17 @@
 # ##### END GPL LICENSE BLOCK #####
 #
 # Copyright (C) 2021-2022 Michael Vigovsky
+import random
 import numpy
 
 import bpy  # pylint: disable=import-error
 
 from . import fit_calc, utils
 from ..global_logger import logger
+
+curve_fit_max_anchors = 4
+curve_fit_smoothing_steps = 2
+
 
 def np_particles_data(obj, particles, precision=numpy.float32):
     cnt = numpy.empty(len(particles), dtype=numpy.uint8)
@@ -114,6 +119,7 @@ class HairFitter(fit_calc.MorpherFitCalculator):
     def __init__(self, *args):
         super().__init__(*args)
         self.hair_cache = {}
+        self.curve_cache = {}
 
     def get_diff_arr(self):
         return self.mcore.get_diff()
@@ -187,7 +193,105 @@ class HairFitter(fit_calc.MorpherFitCalculator):
         t.time("hair_fit")
         return True
 
+    def fit_curves(self, obj, initialize=False):
+        curves = obj.data
+        point_count = len(curves.points)
+        if not point_count:
+            logger.error("Curve hairstyle has no control points")
+            return False
+
+        basis_name = "charmorph_basis"
+        basis_attr = curves.attributes.get(basis_name)
+        fit_id = curves.get("charmorph_fit_id")
+
+        if initialize:
+            if basis_attr:
+                curves.attributes.remove(basis_attr)
+            basis = numpy.empty(point_count * 3)
+            curves.points.foreach_get("position", basis)
+            basis_attr = curves.attributes.new(basis_name, "FLOAT_VECTOR", "POINT")
+            basis_attr.data.foreach_set("vector", basis)
+            fit_id = f"{random.getrandbits(64):016x}"
+            curves["charmorph_fit_id"] = fit_id
+        elif not fit_id or not basis_attr:
+            return False
+        elif basis_attr.domain != "POINT" or basis_attr.data_type != "FLOAT_VECTOR":
+            logger.error("Curve hairstyle fitting data has an invalid basis attribute")
+            return False
+
+        basis = numpy.empty(point_count * 3)
+        basis_attr.data.foreach_get("vector", basis)
+        basis = basis.reshape(-1, 3)
+        utils.np_matrix_transform(
+            basis,
+            self.mcore.obj.matrix_world.inverted_safe() @ obj.matrix_world)
+
+        anchor_indices = []
+        curve_segments = []
+        topology = []
+        anchor_start = 0
+        for curve in curves.curves:
+            first = curve.first_point_index
+            length = curve.points_length
+            topology.append(length)
+            if not length:
+                continue
+            local_anchors = numpy.linspace(
+                0, length - 1, min(length, curve_fit_max_anchors), dtype=numpy.intp)
+            anchor_indices.extend(first + local_anchors)
+            anchor_end = anchor_start + len(local_anchors)
+            curve_segments.append((first, length, local_anchors, anchor_start, anchor_end))
+            anchor_start = anchor_end
+
+        if not anchor_indices:
+            logger.error("Curve hairstyle has no usable strands")
+            return False
+        anchor_indices = numpy.asarray(anchor_indices, dtype=numpy.intp)
+
+        cached = self.curve_cache.get(fit_id)
+        topology = tuple(topology)
+        if cached and cached[0] == topology:
+            binding = cached[1]
+        else:
+            logger.debug(
+                "Binding curve hair using %d anchors for %d points",
+                len(anchor_indices), point_count)
+            binding = self.calc_binding_hair(basis[anchor_indices])
+            self.curve_cache[fit_id] = (topology, binding)
+
+        anchor_deltas = binding.fit(self.get_diff_hair())
+        fitted = basis.copy()
+        for first, length, local_anchors, anchor_begin, anchor_end in curve_segments:
+            deltas = numpy.empty((length, 3))
+            curve_anchor_deltas = anchor_deltas[anchor_begin:anchor_end]
+            for left in range(len(local_anchors) - 1):
+                start = local_anchors[left]
+                end = local_anchors[left + 1]
+                factor = numpy.arange(end - start + 1).reshape(-1, 1) / (end - start)
+                deltas[start:end + 1] = (
+                    curve_anchor_deltas[left] * (1 - factor)
+                    + curve_anchor_deltas[left + 1] * factor)
+
+            for _ in range(curve_fit_smoothing_steps):
+                smoothed = deltas.copy()
+                smoothed[1:-1] = (
+                    0.25 * deltas[:-2] + 0.5 * deltas[1:-1] + 0.25 * deltas[2:])
+                smoothed[local_anchors] = curve_anchor_deltas
+                deltas = smoothed
+
+            fitted[first:first + length] += deltas
+
+        utils.np_matrix_transform(
+            fitted,
+            obj.matrix_world.inverted_safe() @ self.mcore.obj.matrix_world)
+        curves.points.foreach_set("position", fitted.reshape(-1))
+        return True
+
     def fit_obj_hair(self, obj):
+        if obj.type == "CURVES":
+            return self.fit_curves(obj)
+        if obj.type != "MESH":
+            return False
         has_fit = False
         for i in range(len(obj.particle_systems)):
             has_fit |= self.fit_hair(obj, i)

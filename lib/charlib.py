@@ -177,6 +177,7 @@ class Character(DataDir):
     armature_defaults: dict = {}
     bones: dict = {}
     hairstyles = ()
+    hair_curve_objects = {}
     materials = ()
     material_lib = None
     default_assets = ()

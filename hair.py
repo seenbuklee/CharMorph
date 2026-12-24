@@ -154,6 +154,9 @@ def fit_all_hair(char):
     has_fit |= fitter.fit_obj_hair(char)
     for asset in fitter.get_assets():
         has_fit |= fitter.fit_obj_hair(asset)
+    for child in char.children:
+        if child.type == "CURVES":
+            has_fit |= fitter.fit_obj_hair(child)
     t.time("hair_fit")
     return has_fit
 
@@ -187,7 +190,7 @@ class OpRefitHair(bpy.types.Operator):
         obj = context.object
         if not obj:
             return False
-        return context.mode in ["OBJECT", "POSE"] and obj.type in ["MESH", "ARMATURE"]
+        return context.mode in ["OBJECT", "POSE"] and obj.type in ["MESH", "ARMATURE", "CURVES"]
 
     def execute(self, context):
         obj = context.object
@@ -195,6 +198,15 @@ class OpRefitHair(bpy.types.Operator):
             children = obj.children
             if len(children) == 1:
                 obj = children[0]
+        if obj.type == "CURVES":
+            if not obj.parent or obj.parent.type != "MESH":
+                self.report({"ERROR"}, "Character is not found")
+                return {"CANCELLED"}
+            has_fit = assets.get_fitter(obj.parent).fit_obj_hair(obj)
+            if not has_fit:
+                self.report({"ERROR"}, "No hair fitting data found")
+                return {"CANCELLED"}
+            return {"FINISHED"}
         if obj.type != "MESH":
             self.report({"ERROR"}, "Character is not found")
             return {"CANCELLED"}
@@ -230,6 +242,32 @@ class OpCreateHair(bpy.types.Operator):
         if not lib:
             self.report({"ERROR"}, "Hair library is not found")
             return {"CANCELLED"}
+
+        curve_obj_name = char_conf.hair_curve_objects.get(style)
+        if curve_obj_name:
+            obj = utils.import_obj(char_conf.path(lib), curve_obj_name, "CURVES")
+            if not obj:
+                self.report({"ERROR"}, "Curve hairstyle is not found")
+                return {"CANCELLED"}
+            obj.data = obj.data.copy()
+            obj.name = f"{char.name}_hair_{style}"
+            obj.parent = char
+            fitter = assets.get_fitter(char)
+            if not fitter.fit_curves(obj, initialize=True):
+                bpy.data.objects.remove(obj, do_unlink=True)
+                self.report({"ERROR"}, "Failed to fit curve hairstyle")
+                return {"CANCELLED"}
+            obj.data["charmorph_hairstyle"] = style
+            slot = get_material_slot(obj, "hair_" + style, ui.hair_color) - 1
+            mat_attr = obj.data.attributes.get("material_index")
+            if mat_attr and (mat_attr.domain != "CURVE" or mat_attr.data_type != "INT"):
+                obj.data.attributes.remove(mat_attr)
+                mat_attr = None
+            if not mat_attr:
+                mat_attr = obj.data.attributes.new("material_index", "INT", "CURVE")
+            mat_attr.data.foreach_set("value", [slot] * len(obj.data.curves))
+            obj.active_material_index = slot
+            return {"FINISHED"}
 
         do_scalp = ui.hair_scalp or char_conf.force_hair_scalp
         do_shrinkwrap = ui.hair_shrinkwrap and char_conf.hair_shrinkwrap
@@ -322,10 +360,17 @@ class OpRecolorHair(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.particle_systems.active
+        obj = context.object
+        return obj and (obj.type == "CURVES" or obj.particle_systems.active)
 
     def execute(self, context):  # pylint: disable=no-self-use
         obj = context.object
+        if obj.type == "CURVES":
+            if not obj.active_material:
+                self.report({"ERROR"}, "Curve hairstyle has no active material")
+                return {"CANCELLED"}
+            apply_hair_color(obj.active_material, context.window_manager.charmorph_ui.hair_color)
+            return {"FINISHED"}
         s = obj.particle_systems.active.settings
         slot = s.material
         if 0 <= slot <= len(obj.data.materials):
@@ -383,9 +428,12 @@ class CHARMORPH_PT_Hair(bpy.types.Panel):
         if not char:
             char = empty_char
         l = self.layout
+        curve_hair = ui.hair_style in char.hair_curve_objects
         for prop in UIProps.__annotations__:  # pylint: disable=no-member
             if (prop == "hair_shrinkwrap" and not char.hair_shrinkwrap) or (
                     prop == "hair_scalp" and char.force_hair_scalp):
+                continue
+            if curve_hair and prop in ("hair_scalp", "hair_shrinkwrap"):
                 continue
             l.prop(ui, prop)
         l.operator("charmorph.hair_create")

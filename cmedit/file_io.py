@@ -145,7 +145,7 @@ class OpVgExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
             self.filepath,
             names=b'\0'.join(name.encode("utf-8") for name in names),
             cnt=numpy.array(cnt, dtype=get_bits(cnt)),
-            idx=flatten(idx, numpy.uint16),
+            idx=flatten(idx, get_bits(i for group in idx for i in group)),
             weights=flatten(weights, float_dtype(self.precision))
         )
 
