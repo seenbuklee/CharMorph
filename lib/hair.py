@@ -25,7 +25,7 @@ from . import fit_calc, utils
 from ..global_logger import logger
 
 def np_particles_data(obj, particles, precision=numpy.float32):
-    cnt = numpy.empty(len(particles), dtype=numpy.uint8)
+    cnt = numpy.empty(len(particles), dtype=numpy.int32)
     total = 0
     mx = 1
     for i, p in enumerate(particles):
@@ -80,11 +80,15 @@ def update_hair(obj, cnts, morphed):
     try:
         pos = 0
         for p, cnt in zip(psys.particles, cnts):
+            cnt = int(cnt)
             if len(p.hair_keys) != cnt + 1:
                 if not have_mismatch:
                     logger.error("Particle mismatch %d %d", len(p.hair_keys), cnt)
                     have_mismatch = True
                 continue
+            if pos + cnt + 1 > len(morphed):
+                logger.error("Hair data size mismatch: %d + %d > %d", pos, cnt + 1, len(morphed))
+                break
             marr = morphed[pos:pos + cnt + 1]
             marr[0] = p.hair_keys[0].co_local
             pos += cnt
@@ -127,13 +131,20 @@ class HairFitter(fit_calc.MorpherFitCalculator):
             if isinstance(data, HairData):
                 return data
 
-        z = self.mcore.char.get_np(f"hairstyles/{psys.settings.get('charmorph_hairstyle','')}.npz")
+        style = psys.settings.get("charmorph_hairstyle")
+        if not style:
+            # Not a CharMorph hairstyle (e.g. built-in eyelashes/eyebrows or default hair)
+            return None
+
+        z = self.mcore.char.get_np(f"hairstyles/{style}.npz")
         if z is None:
             logger.error("Hairstyle npz file is not found")
             return None
 
         hd = HairData()
-        hd.cnts = z["cnt"]
+        # Numpy 2 (Blender 5.x) preserves uint8 in pos += cnt, wrapping at 256.
+        # Convert to a wide signed int so offsets don't overflow.
+        hd.cnts = z["cnt"].astype(numpy.int64)
         hd.data = z["data"].astype(dtype=numpy.float64, casting="same_kind")
 
         if len(hd.cnts) != len(psys.particles):

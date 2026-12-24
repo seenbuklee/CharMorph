@@ -153,7 +153,7 @@ def fit_all_hair(char):
     has_fit = False
     has_fit |= fitter.fit_obj_hair(char)
     for asset in fitter.get_assets():
-        has_fit |= fitter.fit_obj_hair(asset)
+        has_fit |= fitter.fit_obj_hair(asset.obj)
     t.time("hair_fit")
     return has_fit
 
