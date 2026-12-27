@@ -31,12 +31,12 @@ from .about import bl_info as bl_info_about
 bl_info = {
     "name": "CharMorph",
     "author": "Michael Vigovsky",
-    "version": (0, 4, 0),
-    "blender": (4, 4, 0),
+    "version": (0, 4, 3),
+    "blender": (5, 3, 0),
     "location": "View3D > Tools > CharMorph",
     "description": "Character creation and morphing, cloth fitting and rigging tools",
     'wiki_url': "",
-    'tracker_url': 'https://github.com/Upliner/CharMorph/issues',
+    'tracker_url': 'https://github.com/seenbuklee/CharMorph/issues',
     "category": "Characters"
 }
 # Since we also have it defined in about.py, we need to make sure they match. Just in case you forget to update both.
