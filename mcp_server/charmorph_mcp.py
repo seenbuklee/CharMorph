@@ -127,6 +127,13 @@ def charmorph_measure() -> dict:
 
 
 @mcp.tool()
+def charmorph_measure_body() -> dict:
+    """Anthropometric-style measures from the evaluated mesh (cm): height, bust, waist,
+    hip (slab convex-hull girths), inseam (crotch height). Approximate, consistent."""
+    return _bridge("measure_body")
+
+
+@mcp.tool()
 def charmorph_new_character(
     char: str = "Vitruvian",
     preset: str | None = None,

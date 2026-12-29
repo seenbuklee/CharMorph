@@ -226,6 +226,125 @@ def measure():
     }
 
 
+def _hull_perimeter(xy):
+    """Convex-hull perimeter of a 2-D point set (monotone chain, numpy only)."""
+    import numpy as _np
+    pts = _np.unique(_np.round(xy, 5), axis=0)
+    if len(pts) < 3:
+        return 0.0
+    P = pts[_np.lexsort((pts[:, 1], pts[:, 0]))]
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower = []
+    for p in P:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in P[::-1]:
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    hull = _np.array(lower[:-1] + upper[:-1])
+    d = _np.diff(_np.vstack([hull, hull[0]]), axis=0)
+    return float(_np.sqrt((d * d).sum(axis=1)).sum())
+
+
+def measure_body(xlim=None, slab=0.012):
+    """Anthropometric-style measures from the evaluated mesh (metres -> cm).
+
+    height      vertical extent of the evaluated mesh
+    bust/waist/hip  convex-hull girth of horizontal slabs, max in the bust window,
+                min in the waist window, max in the hip window (fractions of height);
+                vertices with |x| > xlim are ignored so the A-pose arms stay out
+    inseam      crotch height (highest slab where the two legs are separated) minus
+                the lowest z
+    Windows (of height): bust 0.66-0.79, waist 0.55-0.65, hip 0.44-0.57.
+    Approximate by construction; consistent across morph settings of one mesh.
+    """
+    import numpy as _np
+    m = _morpher()
+    obj = m.core.obj
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    n = len(me.vertices)
+    co = _np.empty(n * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    mw = _np.array(obj.matrix_world)
+    co = co @ mw[:3, :3].T + mw[:3, 3]
+    ev.to_mesh_clear()
+
+    zmin = float(co[:, 2].min())
+    zmax = float(co[:, 2].max())
+    H = zmax - zmin
+    if xlim is None:
+        xlim = 0.096 * H  # torso half-width cut; excludes A-pose upper arms
+
+    def girth(z):
+        sel = (abs(co[:, 2] - z) <= slab) & (abs(co[:, 0]) <= xlim)
+        pts = co[sel][:, :2]
+        if len(pts) < 8:
+            return 0.0
+        # keep only the x-cluster around x=0 (the torso); A-pose arms are a separate
+        # cluster beyond a gap at the armpit
+        xs = pts[:, 0]
+        order = _np.argsort(xs)
+        sx = xs[order]
+        cuts = _np.where(_np.diff(sx) > 0.02)[0] + 1
+        start = 0
+        keep = None
+        for end in list(cuts) + [len(sx)]:
+            if sx[start] <= 0.0 <= sx[end - 1] and (end - start) >= 8:
+                keep = (start, end)
+                break
+            start = end
+        if keep is None:
+            return 0.0
+        pts = pts[order[keep[0]:keep[1]]]
+        return _hull_perimeter(pts)
+
+    def scan(f0, f1, step=0.004):
+        out = []
+        for f in _np.arange(f0, f1, step):
+            z = zmin + H * float(f)
+            out.append((z, girth(z)))
+        return [(z, g) for z, g in out if g > 0.0]
+
+    bust_scan = scan(0.66, 0.79)
+    waist_scan = scan(0.55, 0.65)
+    hip_scan = scan(0.44, 0.57)
+
+    bz, bust = max(bust_scan, key=lambda p: p[1]) if bust_scan else (0.0, 0.0)
+    wz, waist = min(waist_scan, key=lambda p: p[1]) if waist_scan else (0.0, 0.0)
+    hz, hip = max(hip_scan, key=lambda p: p[1]) if hip_scan else (0.0, 0.0)
+
+    # crotch: highest z where left/right leg points exist and the centre band is empty
+    crotch = None
+    for f in _np.arange(0.30, 0.60, 0.002):
+        z = zmin + H * float(f)
+        xs = co[abs(co[:, 2] - z) <= slab * 0.8][:, 0]
+        if len(xs) < 4:
+            continue
+        if (xs < -0.006).any() and (xs > 0.006).any() and not (abs(xs) <= 0.006).any():
+            crotch = float(z)
+
+    return {
+        "height_cm": round(H * 100.0, 1),
+        "bust_cm": round(bust * 100.0, 1),
+        "waist_cm": round(waist * 100.0, 1),
+        "hip_cm": round(hip * 100.0, 1),
+        "inseam_cm": round((crotch - zmin) * 100.0, 1) if crotch is not None else None,
+        "bust_z": round(bz, 3),
+        "waist_z": round(wz, 3),
+        "hip_z": round(hz, 3),
+        "scale": [round(float(s), 4) for s in obj.scale],
+    }
+
+
 # --------------------------------------------------------------------------- write side
 
 def new_character(char="Vitruvian", preset=None, morphs=True, expressions=False, use_sk=True, name=None):

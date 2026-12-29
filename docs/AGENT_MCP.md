@@ -41,7 +41,7 @@ One JSON object per line, request then response:
 
 `charmorph_status`, `charmorph_list_characters`, `charmorph_catalog`, `charmorph_inspect`,
 `charmorph_measure`, `charmorph_new_character`, `charmorph_apply_preset`,
-`charmorph_set_controls`, `charmorph_reset_controls`, `charmorph_set_skin`,
+`charmorph_set_controls`, `charmorph_reset_controls`, `charmorph_measure_body`, `charmorph_set_skin`,
 `charmorph_set_hair`, `charmorph_wear_asset`, `charmorph_finalize`, `charmorph_save`.
 
 Example MCP client entry (stdio):
@@ -72,3 +72,27 @@ Example MCP client entry (stdio):
 - `finalize(rig=True)` needs Blender's Rigify add-on enabled (same as the UI).
 - The 4K UDIM skin stack renders correctly only in Cycles.
 - `set_controls` requires `new_character(..., morphs=True)`.
+
+## Body measurement and fitting (tools/charmorph_fit_body.py)
+
+`measure_body()` returns height, bust, waist, hip (convex-hull girths of horizontal slabs;
+torso cluster only, A-pose arms cut at x = 0.096 H) and inseam (crotch height), in cm.
+
+`tools/charmorph_fit_body.py -- --out DIR` creates Vitruvian + preset + Gender_Female=1,
+then coordinate-descends 9 clamped L2 body controls (Waist_Width, Waist_Hips_Width,
+Waist_GluteSize, Chest_Breast_Size, Chest_RibWidth, Fat_Hips, Fat_Butt, Legs_Thigh_Size,
+Fat_Stomach) against cm targets (default 162 / 86 / 71 / 94 / 74); height is fixed by a
+global object scale s = target height / measured height. ~30 s, writes report.json and
+fitted.blend.
+
+Sample run (Vitruvian, NorthIndian, targets 162-86-71-94-74):
+
+| measure | before (scaled) | after | target | error |
+| :--- | ---: | ---: | ---: | ---: |
+| height cm | 162.0 | 162.0 | 162 | 0 |
+| bust cm | 88.2 | 88.4 | 86 | +2.4 |
+| waist cm | 64.4 | 71.0 | 71 | 0.0 |
+| hip cm | 89.2 | 94.2 | 94 | +0.2 |
+| inseam cm | 77.4 | 77.1 | 74 | +3.1 |
+
+loss 82.6 -> 15.4. Inseam has no morph control (leg length), so it stays long by ~3 cm.
