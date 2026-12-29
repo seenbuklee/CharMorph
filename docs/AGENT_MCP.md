@@ -96,3 +96,36 @@ Sample run (Vitruvian, NorthIndian, targets 162-86-71-94-74):
 | inseam cm | 77.4 | 77.1 | 74 | +3.1 |
 
 loss 82.6 -> 15.4. Inseam has no morph control (leg length), so it stays long by ~3 cm.
+
+## Face fit: readback + clay-preview helpers and the landmark fit
+
+`agent_api` gains three CPU-only helpers (no GPU render, no lights):
+
+- `eval_coords(indices=None, path=None)` - world coords of the evaluated mesh, subset or `.npy`.
+- `dump_mesh(path)` - evaluated mesh world coords + triangle indices to `.npz`.
+- `render_clay(path, cx=None, z_hi=None, size=0.30, res=1024)` - front orthographic clay
+  render (Cycles CPU, 1 sample, emission shader shaded by N.L, no lights, restores the
+  scene settings). ~1.4 s at 1024 px.
+
+Face fit pipeline (host scripts; MediaPipe Tasks FaceLandmarker, 468 landmarks):
+
+1. landmarks on the reference face crop and on the base clay render;
+2. landmark -> surface: per landmark pixel, 2D barycentric hit on the front-most triangle
+   of the nearest vertices (468 triangle/bary pairs over 1321 vertices; mean reprojection
+   error 0.21 px, 25 nearest-vertex fallbacks);
+3. coordinate descent over face L2 controls: loss = weighted RMS of similarity-aligned
+   2D residuals (contour weight 0.35, brows 0.7, rest 1.0), step ladder 0.40 -> 0.08;
+4. gates: re-detect landmarks on the fitted clay render and re-measure against reference.
+
+Result (Vitruvian + NorthIndian + Gender_Female=1 + body-fit controls):
+
+| run | controls | box | aligned RMS px | RMS/IOD | re-detected px | notes |
+| :--- | ---: | :---: | ---: | ---: | ---: | :--- |
+| initial | - | - | 2.278 | 0.0204 | - | IOD 111.5 px |
+| V1 | 78 (incl. Head_*) | 0.35 | 1.611 | 0.0145 | 1.567 | changed skull (head top -6 mm), 46 bound hits |
+| V2 | 71 (no Head_*) | 0.25 | 1.599 | 0.0143 | 1.618 | 58 controls moved, 31 bound hits, 247 s |
+
+V2 is the kept result: same accuracy without touching the cranium.
+Artifacts: `out/fit2/fitted_face_v2.blend`, `report_face_v2.json`, `face_fitted_v2.png`.
+(In the bridge session the body scale 0.9284 is not applied; object scale lives with the
+body fit file.)

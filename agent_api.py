@@ -502,3 +502,173 @@ def save(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     r = bpy.ops.wm.save_as_mainfile(filepath=path)
     return {"saved": path, "result": sorted(r)}
+
+
+# --------------------------------------------------------------------------- readback / preview
+
+def eval_coords(indices=None, path=None):
+    """World-space coordinates of the evaluated (morphed) mesh.
+
+    indices: optional vertex indices -> {"coords": [[x, y, z], ...]} (rounded, 5 dp)
+    path:    optional .npy path -> full (n, 3) float32 array written there
+    """
+    import numpy as _np
+    obj = _obj()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    n = len(me.vertices)
+    co = _np.empty(n * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    mw = _np.array(obj.matrix_world)
+    co = co @ mw[:3, :3].T + mw[:3, 3]
+    ev.to_mesh_clear()
+    out = {}
+    if path:
+        p = os.path.abspath(os.path.expanduser(path))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        _np.save(p, co.astype(_np.float32))
+        out["path"] = p
+        out["n"] = int(n)
+    if indices is not None:
+        idx = _np.asarray(indices, dtype=_np.int64)
+        out["coords"] = _np.round(co[idx], 5).tolist()
+    return out
+
+
+def dump_mesh(path):
+    """Evaluated mesh (world coords + triangle indices) to an .npz file."""
+    import numpy as _np
+    obj = _obj()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    n = len(me.vertices)
+    co = _np.empty(n * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    mw = _np.array(obj.matrix_world)
+    co = co @ mw[:3, :3].T + mw[:3, 3]
+    me.calc_loop_triangles()
+    nt = len(me.loop_triangles)
+    tri = _np.empty(nt * 3, dtype=_np.int32)
+    me.loop_triangles.foreach_get("vertices", tri)
+    tri = tri.reshape(-1, 3)
+    ev.to_mesh_clear()
+    p = os.path.abspath(os.path.expanduser(path))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    _np.savez_compressed(p, v=co.astype(_np.float32), tri=tri)
+    return {"path": p, "verts": int(n), "tris": int(nt)}
+
+
+def render_clay(path, cx=None, z_hi=None, size=0.30, res=1024):
+    """Front orthographic clay preview of the head.
+
+    Cycles CPU, 1 sample, emission shader shaded by N.L (no lights, no GPU, deterministic).
+    Square window of `size` metres centred on cx (default: mid-x of the top 0.15 m slice),
+    top edge at z_hi (default: mesh max z + 0.01).  Restores the previous scene settings.
+    """
+    import math
+    import numpy as _np
+    obj = _obj()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    n = len(me.vertices)
+    co = _np.empty(n * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    mw = _np.array(obj.matrix_world)
+    co = co @ mw[:3, :3].T + mw[:3, 3]
+    ev.to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    if z_hi is None:
+        z_hi = zmax + 0.01
+    if cx is None:
+        sel = co[co[:, 2] >= zmax - 0.15]
+        cx = float((sel[:, 0].min() + sel[:, 0].max()) * 0.5)
+    zc = z_hi - size * 0.5
+
+    scn = bpy.context.scene
+    vl = bpy.context.view_layer
+    saved = {"engine": scn.render.engine, "resx": scn.render.resolution_x,
+             "resy": scn.render.resolution_y, "moverride": vl.material_override,
+             "filepath": scn.render.filepath, "samples": getattr(scn.cycles, "samples", None),
+             "device": getattr(scn.cycles, "device", None),
+             "vt": scn.view_settings.view_transform}
+
+    cam = bpy.data.objects.get("cm_clay_cam")
+    if cam is None:
+        cd = bpy.data.cameras.new("cm_clay_cam")
+        cam = bpy.data.objects.new("cm_clay_cam", cd)
+        scn.collection.objects.link(cam)
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = size
+    cam.data.clip_start = 0.05
+    cam.data.clip_end = 10.0
+    cam.location = (cx, -2.0, zc)
+    cam.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+    scn.camera = cam
+
+    mat = bpy.data.materials.get("cm_clay_emission")
+    if mat is None:
+        mat = bpy.data.materials.new("cm_clay_emission")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        dot = nt.nodes.new("ShaderNodeVectorMath")
+        dot.operation = "DOT_PRODUCT"
+        dot.inputs[0].default_value = (0.2, -0.6, 0.75)  # light dir: front-left-top
+        nt.links.new(geo.outputs["Normal"], dot.inputs[1])
+        m1 = nt.nodes.new("ShaderNodeMath")
+        m1.operation = "MULTIPLY_ADD"
+        m1.inputs[1].default_value = 0.5
+        m1.inputs[2].default_value = 0.5
+        nt.links.new(dot.outputs["Value"], m1.inputs[0])
+        m2 = nt.nodes.new("ShaderNodeMath")
+        m2.operation = "MULTIPLY_ADD"
+        m2.inputs[1].default_value = 0.85
+        m2.inputs[2].default_value = 0.08
+        nt.links.new(m1.outputs[0], m2.inputs[0])
+        comb = nt.nodes.new("ShaderNodeCombineColor")
+        comb.mode = "RGB"
+        for k in range(3):
+            nt.links.new(m2.outputs[0], comb.inputs[k])
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.inputs["Strength"].default_value = 1.0
+        nt.links.new(comb.outputs["Color"], em.inputs["Color"])
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    vl.material_override = mat
+
+    scn.render.engine = "CYCLES"
+    scn.cycles.device = "CPU"
+    scn.cycles.samples = 1
+    scn.cycles.use_denoising = False
+    scn.render.resolution_x = res
+    scn.render.resolution_y = res
+    scn.render.resolution_percentage = 100
+    scn.render.film_transparent = False
+    scn.render.image_settings.file_format = "PNG"
+    scn.render.image_settings.color_mode = "RGB"
+    scn.view_settings.view_transform = "Standard"
+    p = os.path.abspath(os.path.expanduser(path))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    scn.render.filepath = p
+    bpy.ops.render.render(write_still=True)
+
+    scn.render.engine = saved["engine"]
+    scn.render.resolution_x = saved["resx"]
+    scn.render.resolution_y = saved["resy"]
+    vl.material_override = saved["moverride"]
+    scn.render.filepath = saved["filepath"]
+    if saved["samples"] is not None:
+        scn.cycles.samples = saved["samples"]
+    if saved["device"] is not None:
+        scn.cycles.device = saved["device"]
+    scn.view_settings.view_transform = saved["vt"]
+    return {"path": p, "cx": round(cx, 4), "z_hi": round(z_hi, 4), "size": size, "res": res,
+            "pixel_size_m": size / res}
+
