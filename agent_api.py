@@ -1287,7 +1287,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 
 
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
-                     guide_name="cm_clumps_guides", radius_root=0.00005, radius_tip=0.00002,
+                     guide_name="cm_clumps_guides", radius_root=0.00015, radius_tip=0.00005,
                      spread=1.6, twist_deg=60.0, root_hug=0.0):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
@@ -1339,6 +1339,10 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         ang = phi + (_np.radians(twist_deg) * t)[None, :]
         disp = (amp * _np.cos(ang))[..., None] * N[None, :, :] + (amp * _np.sin(ang))[..., None] * B[None, :, :]
         disp += rng.uniform(-0.0006, 0.0006, size=(K, ns, 3))
+        # per-copy waviness so clumps do not fuse into a smooth dome
+        wavamp = rng.uniform(0.003, 0.009, size=(K, 1))
+        wavph = rng.uniform(0.0, 1.0, size=(K, 1))
+        disp += (wavamp * _np.sin(2 * _np.pi * (1.4 * t[None, :] + wavph)))[..., None] * N[None, :, :]
         pull = (1.0 - 0.6 * t ** 2)[None, :, None]
         Pk = P[None, :, :] + disp * pull
         rel = P - Cest
