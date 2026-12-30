@@ -1839,10 +1839,11 @@ def hair_penetration_probe(step=4, objects=None):
         pts = pos.reshape(-1, 3)[::int(step)]
         inside, samples = 0, []
         for p in pts:
-            loc, nrm, idx, dist = obj.closest_point_on_mesh(_V((float(p[0]), float(p[1]), float(p[2]))))
-            if loc is None:
+            res, loc, nrm, idx = obj.closest_point_on_mesh(_V((float(p[0]), float(p[1]), float(p[2]))))
+            if not res:
                 continue
             d = _V((float(p[0]), float(p[1]), float(p[2]))) - loc
+            dist = d.length
             if d.dot(nrm) < 0 and dist < 0.05:
                 inside += 1
                 if len(samples) < 5:
