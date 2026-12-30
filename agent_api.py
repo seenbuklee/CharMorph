@@ -1608,6 +1608,39 @@ def hair_areal_coverage(target="cm_children_py", az_range=(70.0, 130.0), el_rang
     return out
 
 
+def hair_white_test(path=None, size=0.20, res=1024, samples=16):
+    """Discriminating render: child curves get an emissive white material (skin untouched),
+    so any skin-coloured band that survives is truly uncovered geometry."""
+    m = bpy.data.materials.get("cm_hair_white_probe")
+    if m is None:
+        m = bpy.data.materials.new("cm_hair_white_probe")
+        m.use_nodes = True
+        bsdf = m.node_tree.nodes.get("Principled BSDF")
+        if bsdf is not None:
+            bsdf.inputs["Base Color"].default_value = (1, 1, 1, 1)
+            if "Emission Color" in bsdf.inputs:
+                bsdf.inputs["Emission Color"].default_value = (1, 1, 1, 1)
+                bsdf.inputs["Emission Strength"].default_value = 2.5
+    out = {}
+    for nm in ("cm_children_py", "cm_children"):
+        o = bpy.data.objects.get(nm)
+        if o is not None and o.type == "CURVES":
+            prev = [mm.name for mm in o.data.materials]
+            o.data.materials.clear()
+            o.data.materials.append(m)
+            out[nm] = prev
+    r = render_portrait(path=path, size=size, res=res, samples=samples, engine="CYCLES", yaw_deg=90.0)
+    for nm, prev in out.items():
+        o = bpy.data.objects.get(nm)
+        if o is not None:
+            o.data.materials.clear()
+            for pn in prev:
+                pm = bpy.data.materials.get(pn)
+                if pm is not None:
+                    o.data.materials.append(pm)
+    return r
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
