@@ -1102,6 +1102,16 @@ Lesson: fewer ropes with more strands each thickens each bundle and WIDENS the e
 guide layout / layer azimuth distribution must be the cause of the top troughs, not rope
 count alone. Logged for D-11 hypothesis order: test (d)/(e) next (outer wave on crown; part
 swirl/crossover) and improve guide coverage over the vertex.
+[PASS-24] D-11d test: outer layer wave_spine 0.003 -> 0.0 (outer locks lie flat, no wave), all
+else baseline. Result PARTIAL: top view now shows two long pale troughs (one each side of the
+central crossed locks) plus only short openings, zero true part lines, crown generally denser;
+front/left/back montages still fail: broad trench part at front, corrugated crown with stiff
+tufts, thick sideburn slab, oversized bun with bristly nape wedge, bare behind-ear skin, face
+D-21..D-26 unchanged. Gates: penetration 0; coverage 82 holes above8=0. Keep wave 0;
+next test D-11e: part swirl/crossover (arc() swirl and centre-cross) as likely cause of the
+two flanking troughs; if top channels drop, restore a single narrow front part by geometry.
+Numbers pass24: 326 guides, 14804 guide points; base 20538, outer 6520, fuzz 1344, temple
+3480 (total 31882 curves); renders six views 768 px 16 spp ortho 0.30 neutral rig pass24.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1646,6 +1656,8 @@ terms, apply it first, then report the pass. Never argue the summary back at him
 [ADD-02] 2026-12-30 baseline compare pipeline built; PASS-23 (sub_clumps 3, k 147) rejected
   and reverted; evidence under out/compare/ (refcrops with sidecars, renders pass22/pass23,
   montage pass22/pass23, numbers baseline_* and pass23_*).
+[ADD-03] 2026-12-30 PASS-24 outer wave 0 kept (top two troughs, no part lines); pass24
+  renders/montages/numbers saved; next D-11e part swirl/crossover.
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
