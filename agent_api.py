@@ -1288,7 +1288,8 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00015, radius_tip=0.00005,
-                     spread=1.6, twist_deg=60.0, root_hug=0.0):
+                     spread=1.6, twist_deg=60.0, root_hug=0.0, wave_spine=0.0, wave_cycles=1.6,
+                     keep_every=1):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
@@ -1313,10 +1314,12 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         bpy.data.objects.remove(old, do_unlink=True)
     out_pts, sizes = [], []
     off = 0
-    for ns in cs:
+    for gi, ns in enumerate(cs):
         P = pos[off:off + ns]
         rr = rad[off:off + ns].astype(_np.float64)
         off += ns
+        if keep_every > 1 and (gi % keep_every):
+            continue
         T = _np.zeros_like(P)
         T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]
         T = T / (_np.linalg.norm(T, axis=1, keepdims=True) + 1e-12)
@@ -1331,6 +1334,9 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
             N[i] = _np.cross(b, T[i])
         t = _np.linspace(0.0, 1.0, ns)
         shape = 0.25 + 0.75 * _np.sin(_np.pi * t) ** 0.8
+        if wave_spine > 0:
+            phg = rng.uniform(0.0, 1.0)
+            P = P + (wave_spine * _np.sin(2 * _np.pi * (wave_cycles * t + phg)))[:, None] * N
         K = int(k_per_guide)
         hug = (rng.random(K) < root_hug).astype(_np.float64)
         phi = rng.uniform(0, 2 * _np.pi, size=K)[:, None]
