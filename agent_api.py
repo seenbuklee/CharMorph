@@ -703,7 +703,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 u = t / 0.30
                 ang = a0 + (86.0 - a0) * (u * u)
                 th_i = theta
-                lift = 0.020 * lf * (float(_np.sin(_np.pi * u)) ** 0.7)
+                lift = 0.006 * lf * (float(_np.sin(_np.pi * u)) ** 1.2)
             else:
                 v = (t - 0.30) / 0.70
                 sv = v * v * (3.0 - 2.0 * v)
@@ -790,6 +790,12 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
     # temple transition: bridge front hairline (el 34) down to the side roots (el 12) at az 72-80
     for sgn in (1.0, -1.0):
         for j, (thb, e0b) in enumerate(((72.0, 26.0), (76.0, 22.0), (80.0, 18.0))):
+            p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
+            if p:
+                spines.append(finish(p, rr, j))
+    # temple roots: small temple/sideburn hairline above and in front of the ear (ear root stays clear)
+    for sgn in (1.0, -1.0):
+        for j, (thb, e0b) in enumerate(((66.0, 13.0), (70.0, 11.0), (74.0, 10.0), (78.0, 9.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
