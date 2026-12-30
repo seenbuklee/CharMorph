@@ -605,7 +605,7 @@ def hair_mod_info():
 
 def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.004,
                      radius_tie=0.006, seg=10, name="cm_clumps", tail_len=0.0, seed=7,
-                     a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.022):
+                     a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.022, n_side=8):
     """Clump-as-primitive blockout: each spine becomes a bundle of spindle ('ice-cream') strands.
 
     Strands: offset around the spine, tapered r(t) = r_spine * (0.25 + 0.75*sin(pi*t)^0.8),
@@ -756,12 +756,16 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         p, rr = arc(th, a0_front, 122.0, steps=steps_front)
         if p:
             spines.append(finish(p, rr, k))
-    for k, th in enumerate((-84.0, -96.0, 84.0, 96.0)):
-        p, rr = ear_arc(th)
-        if p:
-            spines.append(finish(p, rr, k))
+    for sgn in (1.0, -1.0):
+        for j in range(n_side):
+            th = sgn * (72.0 + 40.0 * j / max(n_side - 1, 1))
+            p, rr = ear_arc(th)
+            if p:
+                spines.append(finish(p, rr, j))
     # back hemisphere: rear hairline roots sweeping up over the occiput to T
-    for k, th in enumerate((100.0, 116.0, 132.0, 148.0, 164.0, 174.0, 180.0, -174.0, -164.0, -148.0, -132.0, -116.0, -100.0)):
+    _back = [100.0 + 80.0 * j / 6.0 for j in range(7)]
+    _back += [-x for x in _back[:-1]]
+    for k, th in enumerate(_back):
         p, rr = arc(th, 4.0, 112.0, steps=max(steps_front // 2, 8))
         if p:
             spines.append(finish(p, rr, k))
