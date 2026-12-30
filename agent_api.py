@@ -1173,6 +1173,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
     width/orient attributes; here Blender's bundled hair node groups do the same job.
     """
     obj = _obj()
+    import numpy as _np
     src = bpy.data.objects.get(guide_name)
     if src is None or src.type != "CURVES":
         return {"error": "guide object not found", "guide": guide_name}
