@@ -861,13 +861,15 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p_b.append(T + _np.array([rad_c * _np.cos(a), yoff + 0.004 * _np.sin(a * 1.5), rad_c * _np.sin(a)]))
             rr_b.append(0.012)
         spines.append((p_b, rr_b))
-    for c in range(4):
-        a0 = 2 * _np.pi * c / 4
+    for c in range(8):
+        a0 = 2 * _np.pi * c / 8
         p_b, rr_b = [], []
-        for i in range(18):
-            a = a0 + 2.6 * i / 17.0
-            rr0 = bun_radius * 0.30 * (i / 17.0)
-            p_b.append(T + _np.array([rr0 * _np.cos(a), -0.012 + 0.008 * _np.sin(a), rr0 * _np.sin(a)]))
+        for i in range(14):
+            t = i / 13.0
+            ang = a0 + 0.9 * t
+            rad_c = bun_radius * (0.62 * float(_np.sin(_np.pi * t)) + 0.10)
+            yoff = -0.006 + (bun_radius * 0.95) * (float(_np.sin(_np.pi * t)) ** 0.8)
+            p_b.append(T + _np.array([rad_c * _np.cos(ang), yoff, rad_c * _np.sin(ang)]))
             rr_b.append(0.011)
         spines.append((p_b, rr_b))
 
@@ -1828,6 +1830,22 @@ def hair_penetration_probe(step=4, objects=None):
     obj = _obj()
     names = objects or [o.name for o in bpy.data.objects
                         if o.type == "CURVES" and o.name.startswith(("cm_children", "cm_hair"))]
+    from mathutils.bvhtree import BVHTree as _BVH
+    dg = bpy.context.evaluated_depsgraph_get()
+    bvh = _BVH.FromObject(obj, dg)
+    _dir = _V((1.0, 0.0001, 0.0002)).normalized()
+
+    def _inside(pt):
+        cnt = 0
+        o = _V((float(pt[0]), float(pt[1]), float(pt[2])))
+        for _ in range(64):
+            loc, nrm, idx, dist = bvh.ray_cast(o, _dir)
+            if loc is None:
+                break
+            cnt += 1
+            o = loc + _dir * 1e-5
+        return (cnt % 2) == 1
+
     out = {"objects": {}, "inside_total": 0}
     for nm in names:
         o = bpy.data.objects.get(nm)
@@ -1839,12 +1857,7 @@ def hair_penetration_probe(step=4, objects=None):
         pts = pos.reshape(-1, 3)[::int(step)]
         inside, samples = 0, []
         for p in pts:
-            res, loc, nrm, idx = obj.closest_point_on_mesh(_V((float(p[0]), float(p[1]), float(p[2]))))
-            if not res:
-                continue
-            d = _V((float(p[0]), float(p[1]), float(p[2]))) - loc
-            dist = d.length
-            if d.dot(nrm) < 0 and dist < 0.05:
+            if _inside(p):
                 inside += 1
                 if len(samples) < 5:
                     samples.append([round(float(x), 4) for x in p])
