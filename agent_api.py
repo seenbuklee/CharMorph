@@ -445,6 +445,18 @@ def reload_library():
             "hair_colors": sorted(charlib.library.hair_colors.keys())}
 
 
+def set_particle_hair(show=True, names=None):
+    """Show/hide the character's particle-system hair modifiers (e.g. EyeBrow, Eyelashes)."""
+    obj = _obj()
+    out = {}
+    for m in obj.modifiers:
+        if m.type == "PARTICLE_SYSTEM" and (names is None or m.name in names):
+            m.show_render = bool(show)
+            m.show_viewport = bool(show)
+            out[m.name] = bool(show)
+    return out
+
+
 def remove_hair():
     """Remove the active character's CharMorph hair curve objects (before a style swap)."""
     obj = _obj()
@@ -505,6 +517,179 @@ def set_hair(style, color=None):
     created = [ch.name for ch in m.core.obj.children if ch.type == "CURVES"]
     psys = [ps.name for ps in m.core.obj.particle_systems]
     return {"style": style, "hair_objects": created, "particle_systems": psys}
+
+
+def scale_hair_radius(factor=1.0, match=None):
+    """Scale the per-point radius of curve hair objects (e.g. thin the curve eyebrows)."""
+    import numpy as _np
+    obj = _obj()
+    out = {}
+    for ch in obj.children:
+        if ch.type != "CURVES":
+            continue
+        if match and match not in ch.name:
+            continue
+        cur = ch.data
+        n = len(cur.points)
+        radii = _np.empty(n, dtype=_np.float32)
+        cur.points.foreach_get("radius", radii)
+        cur.points.foreach_set("radius", radii * float(factor))
+        cur.update_tag()
+        n_mod = 0
+        for mod in ch.modifiers:
+            if mod.type == "NODES" and mod.node_group is not None:
+                for item in mod.node_group.interface.items_tree:
+                    if (item.item_type == "SOCKET" and item.in_out == "INPUT"
+                            and item.name == "Radius"):
+                        try:
+                            key = item.identifier
+                            if key in mod.keys():
+                                mod[key] = float(mod[key]) * float(factor)
+                                n_mod += 1
+                        except Exception:
+                            pass
+        out[ch.name] = {"mean_radius": round(float(radii.mean()) * float(factor), 6),
+                        "mod_radius_scaled": n_mod}
+    return out
+
+
+def _hair_asset_groups(names):
+    import os
+    missing = [n for n in names if n not in bpy.data.node_groups]
+    if missing:
+        path = os.path.join(bpy.utils.system_resource("DATAFILES"), "assets", "nodes",
+                            "procedural_hair_node_assets.blend")
+        with bpy.data.libraries.load(path) as (df, dt):
+            dt.node_groups = [n for n in missing if n in df.node_groups]
+    return [bpy.data.node_groups.get(n) for n in names]
+
+
+def make_guide_hair(n_guides=48, density=15000.0, radius=0.0005, tail=0.13, clump=0.4,
+                    name="cm_guides"):
+    """Curve hairstyle from ~n_guides authored guide curves swept to a low back tie + tail.
+
+    Geometry Nodes stack (Blender's bundled hair assets): Set Attachment Surface ->
+    Redistribute Curve Points -> Interpolate Hair Curves (children, Density) -> Clump ->
+    Set Hair Curve Profile -> Set Material.
+    """
+    import numpy as _np
+    from mathutils import Vector
+
+    obj = _obj()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    n = len(me.vertices)
+    co = _np.empty(n * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    no = _np.empty(n * 3, dtype=_np.float64)
+    me.vertices.foreach_get("normal", no)
+    no = no.reshape(-1, 3)
+    ev.to_mesh_clear()
+
+    zmax = float(co[:, 2].max())
+    top = co[co[:, 2] > zmax - 0.05]
+    cx = float(top[:, 0].mean())
+    cy = float(top[:, 1].mean())
+    m = (co[:, 2] > zmax - 0.185) & (_np.abs(co[:, 0] - cx) < 0.105) & (_np.abs(co[:, 1] - cy) < 0.13)
+    m &= (no[:, 2] > 0.05) & ((co[:, 1] > cy - 0.02) | (co[:, 2] > zmax - 0.115))
+    cand = co[m]
+    if len(cand) < n_guides:
+        raise AgentError("not enough scalp vertices: %d" % len(cand))
+    th = _np.arctan2(cand[:, 0] - cx, cand[:, 1] - cy)
+    order = _np.argsort(th)
+    pick = [cand[order[int((i + 0.5) * len(order) / n_guides)]] for i in range(n_guides)]
+
+    cand_n = no[m]
+    order_e = _np.argsort(th)
+    pick = [(cand[order_e[int((i + 0.5) * len(order_e) / n_guides)]],
+             cand_n[order_e[int((i + 0.5) * len(order_e) / n_guides)]]) for i in range(n_guides)]
+
+    def flow_path(r0, n0):
+        from mathutils import Vector
+        p = Vector(_np.array(r0, dtype=_np.float64) + _np.array(n0) * 0.002)
+        pts = [_np.array(p)]
+        for _ in range(12):
+            res, loc, nrm, idx = obj.closest_point_on_mesh(p)
+            n = _np.array(nrm, dtype=_np.float64)
+            d = _np.array([0.0, 1.0, 0.0]) - n * float(_np.dot(_np.array([0.0, 1.0, 0.0]), n))
+            ln = float(_np.linalg.norm(d))
+            if ln < 1e-5:
+                break
+            p = Vector(_np.array(loc, dtype=_np.float64) + (d / ln) * 0.011)
+            pts.append(_np.array(p))
+        res, loc, nrm, idx = obj.closest_point_on_mesh(p)
+        last = _np.array(loc, dtype=_np.float64) + _np.array(nrm) * 0.003
+        pts[-1] = last
+        for k in (0.33, 0.66, 1.0):
+            pts.append(last + _np.array([0.0, 0.012 * k, -tail * k]))
+        target = 17
+        while len(pts) < target:
+            pts.append(pts[-1].copy())
+        return pts[:target]
+
+    paths = [flow_path(r0, n0) for r0, n0 in pick]
+    T = paths[0][-1]
+
+    old = bpy.data.objects.get(name)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    cur = bpy.data.hair_curves.new(name)
+    cur.add_curves([len(p) for p in paths])
+    cur.points.foreach_set("position", _np.array(paths, dtype=_np.float32).reshape(-1))
+    cur.points.foreach_set("radius", _np.full(len(paths) * len(paths[0]), float(radius),
+                                              dtype=_np.float32))
+    gobj = bpy.data.objects.new(name, cur)
+    obj.users_collection[0].objects.link(gobj)
+    gobj.parent = obj
+
+    groups = _hair_asset_groups(["Set Attachment Surface", "Redistribute Curve Points",
+                                 "Interpolate Hair Curves", "Clump Hair Curves",
+                                 "Set Hair Curve Profile"])
+    ng = bpy.data.node_groups.get("CM_GuideHair")
+    if ng is None:
+        ng = bpy.data.node_groups.new("CM_GuideHair", "GeometryNodeTree")
+        ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        gi = ng.nodes.new("NodeGroupInput")
+        go = ng.nodes.new("NodeGroupOutput")
+        n_att = ng.nodes.new("GeometryNodeGroup"); n_att.node_tree = groups[0]
+        n_red = ng.nodes.new("GeometryNodeGroup"); n_red.node_tree = groups[1]
+        n_int = ng.nodes.new("GeometryNodeGroup"); n_int.node_tree = groups[2]
+        n_clu = ng.nodes.new("GeometryNodeGroup"); n_clu.node_tree = groups[3]
+        n_pro = ng.nodes.new("GeometryNodeGroup"); n_pro.node_tree = groups[4]
+        n_set = ng.nodes.new("GeometryNodeSetMaterial")
+        n_att.inputs["Surface Object"].default_value = obj
+        n_red.inputs["Factor"].default_value = 1.0
+        n_int.inputs["Density"].default_value = float(density)
+        n_clu.inputs["Factor"].default_value = float(clump)
+        n_pro.inputs["Radius"].default_value = float(radius)
+        n_pro.inputs["Replace Radius"].default_value = True
+        mat = None
+        for m0 in bpy.data.materials:
+            if m0.name.startswith("hair_"):
+                mat = m0
+                break
+        if mat is None:
+            from .hair import create_hair_material
+            mat = create_hair_material("hair_guides", "Black")
+        n_set.inputs["Material"].default_value = mat
+        ng.links.new(gi.outputs[0], n_att.inputs[0])
+        ng.links.new(n_att.outputs[0], n_red.inputs[0])
+        ng.links.new(n_red.outputs[0], n_int.inputs[0])
+        ng.links.new(n_int.outputs[0], n_clu.inputs[0])
+        ng.links.new(n_clu.outputs[0], n_pro.inputs[0])
+        ng.links.new(n_pro.outputs[0], n_set.inputs[0])
+        ng.links.new(n_set.outputs[0], go.inputs[0])
+    mod = gobj.modifiers.new("CM_GuideHair", "NODES")
+    mod.node_group = ng
+
+    dg = bpy.context.evaluated_depsgraph_get()
+    evg = gobj.evaluated_get(dg)
+    count = len(evg.data.curves) if hasattr(evg.data, "curves") else -1
+    return {"object": gobj.name, "guides": n_guides, "curves": int(count),
+            "tie": [round(float(v), 3) for v in T]}
 
 
 def wear_asset(name, fit=True):
@@ -736,8 +921,8 @@ def set_scale(s=1.0):
 
 
 def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
-                    yaw_deg=0.0, denoise=True):
-    """Studio portrait with the character's real materials (skin, eyes), Cycles CPU.
+                    yaw_deg=0.0, denoise=True, engine="CYCLES"):
+    """Studio portrait with the character's real materials (skin, eyes), Cycles CPU or EEVEE.
 
     Three area lights (key / fill / rim) + flat grey world; front orthographic camera,
     optionally orbited by yaw_deg around the vertical axis.  Restores the scene settings.
@@ -815,14 +1000,22 @@ def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
         bg.inputs[1].default_value = 0.45
     scn.world = w
 
-    scn.render.engine = "CYCLES"
-    scn.cycles.device = "CPU"
-    scn.cycles.samples = int(samples)
-    scn.cycles.use_denoising = bool(denoise)
-    try:
-        scn.cycles.denoiser = "OPENIMAGEDENOISE"
-    except Exception:
-        pass
+    if str(engine).upper().startswith("EEVEE"):
+        scn.render.engine = "BLENDER_EEVEE"
+        scn.eevee.taa_render_samples = int(samples)
+        try:
+            scn.eevee.use_raytracing = True
+        except Exception:
+            pass
+    else:
+        scn.render.engine = "CYCLES"
+        scn.cycles.device = "CPU"
+        scn.cycles.samples = int(samples)
+        scn.cycles.use_denoising = bool(denoise)
+        try:
+            scn.cycles.denoiser = "OPENIMAGEDENOISE"
+        except Exception:
+            pass
     scn.render.resolution_x = int(res)
     scn.render.resolution_y = int(res)
     scn.render.resolution_percentage = 100
@@ -847,5 +1040,6 @@ def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
     scn.view_settings.view_transform = saved["vt"]
     scn.render.image_settings.file_format = saved["fmt"]
     return {"path": path, "cx": round(cx, 4), "z_hi": round(z_hi, 4), "size": size,
-            "res": int(res), "samples": int(samples), "yaw": yaw_deg}
+            "res": int(res), "samples": int(samples), "yaw": yaw_deg,
+            "engine": str(engine).upper()}
 
