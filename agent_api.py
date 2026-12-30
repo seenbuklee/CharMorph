@@ -1136,6 +1136,7 @@ def make_guide_hair(n_guides=48, density=30000.0, radius=0.00012, tail=0.13, clu
         n_att.inputs["Surface Object"].default_value = obj
         n_red.inputs["Factor"].default_value = 1.0
         n_int.inputs["Density"].default_value = float(density)
+        n_int.inputs["Resting Surface"].default_value = False
         n_clu.inputs["Factor"].default_value = float(clump)
         n_pro.inputs["Radius"].default_value = float(radius)
         n_pro.inputs["Replace Radius"].default_value = True
@@ -1201,9 +1202,9 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
     groups = _hair_asset_groups(["Set Attachment Surface", "Redistribute Curve Points",
                                  "Interpolate Hair Curves", "Clump Hair Curves",
                                  "Set Hair Curve Profile"])
-    ng = bpy.data.node_groups.get("CM_Children_v3")
+    ng = bpy.data.node_groups.get("CM_Children_v4")
     if ng is None:
-        ng = bpy.data.node_groups.new("CM_Children_v3", "GeometryNodeTree")
+        ng = bpy.data.node_groups.new("CM_Children_v4", "GeometryNodeTree")
         ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
         ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
         gi = ng.nodes.new("NodeGroupInput")
@@ -1217,6 +1218,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
         n_att.inputs["Surface Object"].default_value = obj
         n_red.inputs["Factor"].default_value = 1.0
         n_int.inputs["Density"].default_value = float(density)
+        n_int.inputs["Resting Surface"].default_value = False
         n_clu.inputs["Factor"].default_value = float(clump)
         n_pro.inputs["Radius"].default_value = float(radius)
         n_pro.inputs["Replace Radius"].default_value = True
