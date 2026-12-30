@@ -1201,9 +1201,9 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
     groups = _hair_asset_groups(["Set Attachment Surface", "Redistribute Curve Points",
                                  "Interpolate Hair Curves", "Clump Hair Curves",
                                  "Set Hair Curve Profile"])
-    ng = bpy.data.node_groups.get("CM_Children")
+    ng = bpy.data.node_groups.get("CM_Children_v2")
     if ng is None:
-        ng = bpy.data.node_groups.new("CM_Children", "GeometryNodeTree")
+        ng = bpy.data.node_groups.new("CM_Children_v2", "GeometryNodeTree")
         ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
         ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
         gi = ng.nodes.new("NodeGroupInput")
@@ -1229,7 +1229,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
             from .hair import create_hair_material
             mat = create_hair_material("hair_children", "Black")
         n_set.inputs["Material"].default_value = mat
-        for a, b in ((gi, n_att), (n_att, n_red), (n_red, n_int), (n_int, n_clu),
+        for a, b in ((gi, n_red), (n_red, n_int), (n_int, n_clu),
                      (n_clu, n_pro), (n_pro, n_set), (n_set, go)):
             ng.links.new(a.outputs[0], b.inputs[0])
     mod = cobj.modifiers.new("CM_Children", "NODES")
