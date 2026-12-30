@@ -186,3 +186,19 @@ avatar, but eyes stay washed out (iris still pale despite dark Primary/Secondary
 colours and Iris Color Blend 1.0 - unresolved in the shader), skin stays waxy, and
 face/neck/shoulders read as different surfaces (lighting/texture continuity). Saved
 out/fit2/fitted_character_skinhair_v3.blend; renders soft_light_back1.png, soft_light_eve.png.
+
+Skin model follow-up (30 Dec): the Vitruvian skin has two colour engines behind
+"Physical Melanin LUT Blend": 1.0 = chromophore LUT (SkinLUT_1/2/3 groups, driven by
+Melanin Fraction and Hemoglobin Fraction), 0.0 = linear blend of the 4K light/dark skin
+textures (Linear Melanin Texture Blend 0..1); the slider mixes the two. Measured:
+Hemoglobin Fraction has an effect only up to ~0.8 (0.8/1.0/1.3 render identical), Melanin
+Blend does nothing on this material (5 values identical), Tone and EastAsian are minor.
+HSV (Hue/Saturation/Value) overdrive gave the "African" and "cavewoman" reads; do not use
+it as the primary tone control. Reference-matched setting (side-by-side sheet with
+face_panel1: best of MF 0.7/0.8/0.9/1.0 by vision): Physical Melanin LUT Blend 1.0,
+Melanin Fraction 0.70, Hemoglobin Fraction 1.0, Hue 0.5, Saturation 1.0, Value 1.0,
+Roughness Multiplier 1.25, iris colours dark brown (0.08,0.04,0.02)/(0.14,0.07,0.035).
+Vision verdict at MF 0.70: "medium warm tan, plausibly South Asian/Bengali". Still off:
+shoulders render paler than the face, eyes still read pale grey-green, skin plastic.
+Saved out/fit2/fitted_character_skinhair_v4.blend, bengali_candidate_v2.png,
+skin_ref_compare2.png (REF + MF sweep).
