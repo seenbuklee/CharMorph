@@ -792,7 +792,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 spines.append(finish(p, rr, j))
     # low-band fillers: ear-top level in front of the ear (az 74-78) and behind it (az 112-124), measured bare
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((74.0, 2.0), (78.0, 2.0), (112.0, 2.0), (118.0, 2.0), (124.0, 2.0))):
+        for j, (thb, e0b) in enumerate(((74.0, 2.0), (78.0, 1.0), (80.0, 0.5), (82.0, 0.5), (84.0, 0.5),
+                                        (86.0, 1.0), (112.0, 0.5), (118.0, 0.5), (124.0, 0.5))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
