@@ -603,8 +603,8 @@ def hair_mod_info():
     return out
 
 
-def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.016, radius_root=0.008,
-                     radius_tie=0.012, seg=10, name="cm_clumps", tail_len=0.0, seed=7,
+def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.004,
+                     radius_tie=0.006, seg=10, name="cm_clumps", tail_len=0.0, seed=7,
                      a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.022):
     """Clump-as-primitive blockout: each spine becomes a bundle of spindle ('ice-cream') strands.
 
@@ -1249,7 +1249,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00005, radius_tip=0.00002,
-                     spread=0.8, twist_deg=120.0):
+                     spread=0.5, twist_deg=60.0):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
