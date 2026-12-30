@@ -770,13 +770,13 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         if p:
             spines.append(finish(p, rr, k))
     # bun cluster: short spiral clumps around T forming the low occiput bun
-    for b in range(6):
-        a0 = 2 * _np.pi * b / 6
+    for b in range(12):
+        a0 = 2 * _np.pi * b / 12
         p, rr = [], []
-        for i in range(10):
-            ang = a0 + 2.4 * i / 9.0
-            p.append(T + 0.030 * _np.array([_np.cos(ang), 0.45 + 0.25 * _np.sin(a0 + i * 0.3), _np.sin(ang)]))
-            rr.append(0.013)
+        for i in range(12):
+            ang = a0 + 2.4 * i / 11.0
+            p.append(T + 0.024 * _np.array([_np.cos(ang), 0.45 + 0.25 * _np.sin(a0 + i * 0.3), _np.sin(ang)]))
+            rr.append(0.009)
         spines.append((p, rr))
 
     # guide hairs: one Hair Curve per clump spine (Bezier-ready control points + radius)
@@ -1253,7 +1253,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00005, radius_tip=0.00002,
-                     spread=0.5, twist_deg=60.0):
+                     spread=0.8, twist_deg=60.0):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
