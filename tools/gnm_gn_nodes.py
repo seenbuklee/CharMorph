@@ -17,11 +17,12 @@ MOD_NAME = "CM_GNM_Head"
 SRC_NAME = "GNM_HEAD_SRC"
 
 
-def build_node_group():
-    ng = bpy.data.node_groups.get(GROUP_NAME)
+def build_node_group(group_name=GROUP_NAME, value_attr="gnm_delta",
+                     mask_attr="gnm_head_mask"):
+    ng = bpy.data.node_groups.get(group_name)
     if ng is not None:
         bpy.data.node_groups.remove(ng)
-    ng = bpy.data.node_groups.new(GROUP_NAME, "GeometryNodeTree")
+    ng = bpy.data.node_groups.new(group_name, "GeometryNodeTree")
     itf = ng.interface
     itf.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
     itf.new_socket(name="Source", in_out="INPUT", socket_type="NodeSocketObject")
@@ -36,11 +37,11 @@ def build_node_group():
     sns.data_type = "FLOAT_VECTOR"
     nv = N.new("GeometryNodeInputNamedAttribute"); nv.location = (-550, -150)
     nv.data_type = "FLOAT_VECTOR"
-    nv.inputs["Name"].default_value = "gnm_delta"
+    nv.inputs["Name"].default_value = value_attr
     pos = N.new("GeometryNodeInputPosition"); pos.location = (-350, -60)
     nmask = N.new("GeometryNodeInputNamedAttribute"); nmask.location = (-550, -350)
     nmask.data_type = "FLOAT"
-    nmask.inputs["Name"].default_value = "gnm_head_mask"
+    nmask.inputs["Name"].default_value = mask_attr
     comb = N.new("ShaderNodeCombineXYZ"); comb.location = (-300, -350)
     vm = N.new("ShaderNodeVectorMath"); vm.operation = "MULTIPLY"; vm.location = (130, -100)
     sp = N.new("GeometryNodeSetPosition"); sp.location = (380, 0)
@@ -59,7 +60,8 @@ def build_node_group():
     return ng
 
 
-def make_source_object(name, neutral_world, delta_world, tris, world_matrix):
+def make_source_object(name, neutral_world, delta_world, tris, world_matrix,
+                       delta_attr="gnm_delta"):
     """Create hidden source mesh in the target object's world placement.
 
     neutral_world, delta_world: (N,3) in world coordinates; tris (T,3).
@@ -81,7 +83,7 @@ def make_source_object(name, neutral_world, delta_world, tris, world_matrix):
     me = bpy.data.meshes.new(name)
     me.from_pydata(neutral_local.tolist(), [], tris.astype(int).tolist())
     me.update()
-    attr = me.attributes.new("gnm_delta", "FLOAT_VECTOR", "POINT")
+    attr = me.attributes.new(delta_attr, "FLOAT_VECTOR", "POINT")
     attr.data.foreach_set("vector", delta_local.astype(np.float32).reshape(-1))
     ob = bpy.data.objects.new(name, me)
     ob.matrix_world = world_matrix.copy()
@@ -91,12 +93,12 @@ def make_source_object(name, neutral_world, delta_world, tris, world_matrix):
     return ob
 
 
-def attach_transfer_modifier(obj, source_obj, node_group=None):
+def attach_transfer_modifier(obj, source_obj, node_group=None, mod_name=MOD_NAME):
     node_group = node_group or build_node_group()
-    old = obj.modifiers.get(MOD_NAME)
+    old = obj.modifiers.get(mod_name)
     if old is not None:
         obj.modifiers.remove(old)
-    mod = obj.modifiers.new(MOD_NAME, "NODES")
+    mod = obj.modifiers.new(mod_name, "NODES")
     mod.node_group = node_group
     sock = None
     for it in node_group.interface.items_tree:

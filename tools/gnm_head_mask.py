@@ -29,11 +29,14 @@ def build_head_mask(ob, uv_layer_name="VitruvianUV_UDIM", head_tiles=(1001,),
     me.polygons.foreach_get("material_index", mats)
     mat_of_face = np.array([mat_names[i] if i < len(mat_names) else "" for i in mats])
     sel_face = np.isin(tile, np.asarray(head_tiles, int)) & (mat_of_face == material_name)
-    lverts = np.empty(len(me.loops), np.int32)
+    nloops = len(me.loops)
+    lverts = np.empty(nloops, np.int32)
     me.loops.foreach_get("vertex_index", lverts)
-    sel_loops = np.zeros(len(me.loops), bool)
-    for s, e in zip(starts[sel_face], end[sel_face]):
-        sel_loops[s:e] = True
+    # vectorised range marking: +1 at each selected loop_start, -1 at its end
+    delta = np.zeros(nloops + 1, np.int32)
+    np.add.at(delta, starts[sel_face], 1)
+    np.add.at(delta, end[sel_face], -1)
+    sel_loops = np.cumsum(delta[:-1]) > 0
     nv = len(me.vertices)
     vmask = np.zeros(nv, bool)
     vmask[lverts[sel_loops]] = True
