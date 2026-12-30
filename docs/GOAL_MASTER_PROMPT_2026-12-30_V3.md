@@ -1112,6 +1112,17 @@ next test D-11e: part swirl/crossover (arc() swirl and centre-cross) as likely c
 two flanking troughs; if top channels drop, restore a single narrow front part by geometry.
 Numbers pass24: 326 guides, 14804 guide points; base 20538, outer 6520, fuzz 1344, temple
 3480 (total 31882 curves); renders six views 768 px 16 spp ortho 0.30 neutral rig pass24.
+[PASS-25] D-11e test: part swirl and centre-cross amplitude 24/-14 -> 0.0 in arc(), outer wave 0
+kept. Result NEGATIVE on top: five long pale troughs/slots along the midline exposing scalp
+with thin bridging locks (worse than pass 24's two); front crown shows harsh jagged centre gap
+and spiky tufts, though side puffs read reduced/sleek in front and the sides have only flat
+wisps; left/back still fail same D-12..D-15 list. Gates: penetration 0; coverage 81 holes
+above8=0. Conclusion: the swirl was masking the radial guide gaps; guide layout over the
+vertex, not swirl amplitude, is the root of the top channels. Reverted swirl to 24/-14 (keep
+outer wave 0); next structural route is to add/reshape guide coverage over the vertex
+(D-11b/guide layout) rather than further layer scalars.
+Numbers pass25: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1316, temple 3420
+(total 31794 curves); six views 768 px 16 spp pass25.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1658,6 +1669,9 @@ terms, apply it first, then report the pass. Never argue the summary back at him
   montage pass22/pass23, numbers baseline_* and pass23_*).
 [ADD-03] 2026-12-30 PASS-24 outer wave 0 kept (top two troughs, no part lines); pass24
   renders/montages/numbers saved; next D-11e part swirl/crossover.
+[ADD-04] 2026-12-30 PASS-25 swirl/crossover 0 test negative (five midline troughs, harsh centre
+  gap); reverted swirl to 24/-14, outer wave 0 kept; root cause now assigned to guide coverage
+  over the vertex; evidence out/compare pass25 renders/montages/numbers saved.
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
