@@ -779,7 +779,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                     spines.append(finish(p, rr, j))
     # bridge guides: radial-start in the side/behind-ear band measured bare by hair_coverage_probe
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((86.0, 6.0), (104.0, 6.0), (112.0, 8.0), (122.0, 8.0), (132.0, 6.0))):
+        for j, (thb, e0b) in enumerate(((86.0, 12.0), (104.0, 12.0), (112.0, 13.0), (122.0, 13.0), (132.0, 12.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
@@ -804,7 +804,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
     # low-band fillers: behind the ear only. No roots at ear or sideburn level in front of the ear:
     # those vertical strands rooted at el 0.5-2 were the temple curtain over the ear root.
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((112.0, 2.0), (118.0, 2.0), (124.0, 2.0))):
+        for j, (thb, e0b) in enumerate(((112.0, 6.0), (118.0, 6.0), (124.0, 6.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
