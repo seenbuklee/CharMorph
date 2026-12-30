@@ -803,11 +803,12 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
-    # temple roots: raised above the ear (el 15-22) so they sweep back instead of puffing out sideways
+    # temple roots: raised above the ear (PASS-34: el +6) and thinned (x0.35) so they sweep back as fine temple hair
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((68.0, 22.0), (73.0, 18.0), (78.0, 15.0))):
+        for j, (thb, e0b) in enumerate(((68.0, 28.0), (73.0, 24.0), (78.0, 21.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
+                rr = [float(v) * 0.35 for v in rr]
                 spines.append(finish(p, rr, j))
     # low-band fillers: behind the ear only. No roots at ear or sideburn level in front of the ear:
     # those vertical strands rooted at el 0.5-2 were the temple curtain over the ear root.
