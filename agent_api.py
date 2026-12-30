@@ -714,7 +714,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
                 if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
             lf = max(0.0, float(_np.cos(_np.radians(th_i)))) * max(0.0, float(v[2]))
-            lift = 0.007 * lf * (float(_np.sin(_np.pi * t)) ** 0.9)
+            lift = 0.0045 * lf * (float(_np.sin(_np.pi * t)) ** 0.9)
             pts.append(_np.array([cx, cy, C.z]) + v * (r + rad * 0.85 + lift))
             rr.append(rad)
         return pts, rr
@@ -1448,14 +1448,18 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         from mathutils import Vector as _V
         _bvh = _BVH.FromObject(obj, bpy.context.evaluated_depsgraph_get())
         _out = allp.copy()
+        _c0 = _V([float(x) for x in _out.mean(axis=0)])
         for _i in range(len(_out)):
             _p = _V((float(_out[_i, 0]), float(_out[_i, 1]), float(_out[_i, 2])))
             _loc, _nrm, _idx, _d = _bvh.find_nearest(_p, 0.05)
             if _loc is None:
                 continue
-            _dv = _p - _loc
-            if _dv.dot(_nrm) < min_clear:
-                _q = _loc + _nrm * min_clear
+            _dir = _loc - _c0
+            if _dir.length < 1e-6:
+                continue
+            _dir = _dir / _dir.length
+            if (_p - _loc).dot(_dir) < min_clear:
+                _q = _loc + _dir * min_clear
                 _out[_i, 0], _out[_i, 1], _out[_i, 2] = _q.x, _q.y, _q.z
         allp = _out
     cur = bpy.data.hair_curves.new(name)
@@ -1851,20 +1855,18 @@ def hide_objects(prefixes=("cm_hair", "cm_children", "cm_clumps"), hide=True):
 
 
 def hair_penetration_probe(step=4, objects=None, depth=0.0015):
-    """Count curve points more than `depth` metres inside the body mesh (closest-point normal sign)."""
+    """Count curve points more than `depth` metres inside the body mesh.
+    Outward direction is radial from the centroid of the sampled hair points (immune to flipped
+    face normals); nearest surface located with a BVH."""
     import numpy as _np
     from mathutils import Vector as _V
+    from mathutils.bvhtree import BVHTree as _BVH
     obj = _obj()
     names = objects or [o.name for o in bpy.data.objects
                         if o.type == "CURVES" and o.name.startswith(("cm_children", "cm_hair"))]
-    def _inside(pt):
-        res, loc, nrm, idx = obj.closest_point_on_mesh(_V((float(pt[0]), float(pt[1]), float(pt[2]))))
-        if not res:
-            return False
-        d = _V((float(pt[0]), float(pt[1]), float(pt[2]))) - loc
-        return bool(d.dot(nrm) < -float(depth))
-
-    out = {"objects": {}, "inside_total": 0}
+    bvh = _BVH.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    allp = []
+    per = {}
     for nm in names:
         o = bpy.data.objects.get(nm)
         if o is None:
@@ -1873,9 +1875,24 @@ def hair_penetration_probe(step=4, objects=None, depth=0.0015):
         pos = _np.empty(n * 3, dtype=_np.float32)
         o.data.points.foreach_get("position", pos)
         pts = pos.reshape(-1, 3)[::int(step)]
+        per[nm] = pts
+        allp.append(pts)
+    out = {"objects": {}, "inside_total": 0}
+    if not allp:
+        return out
+    c0 = _V([float(x) for x in _np.concatenate(allp).mean(axis=0)])
+    for nm, pts in per.items():
         inside, samples = 0, []
         for p in pts:
-            if _inside(p):
+            pv = _V((float(p[0]), float(p[1]), float(p[2])))
+            loc, nrm, idx, dist = bvh.find_nearest(pv, 0.05)
+            if loc is None:
+                continue
+            d = loc - c0
+            if d.length < 1e-6:
+                continue
+            d = d / d.length
+            if (pv - loc).dot(d) < -float(depth):
                 inside += 1
                 if len(samples) < 5:
                     samples.append([round(float(x), 4) for x in p])
