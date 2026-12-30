@@ -703,7 +703,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 u = t / 0.30
                 ang = a0 + (86.0 - a0) * (u * u)
                 th_i = theta
-                lift = 0.006 * lf * (float(_np.sin(_np.pi * u)) ** 1.2)
+                lift = 0.006 * lf * (float(_np.sin(_np.pi * u)) ** 1.2) * (0.35 + 0.65 * u)
             else:
                 v = (t - 0.30) / 0.70
                 sv = v * v * (3.0 - 2.0 * v)
@@ -1387,7 +1387,10 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
     cur.add_curves(sizes)
     cur.points.foreach_set("position", allp.reshape(-1))
     tt = _np.concatenate([_np.linspace(0, 1, s) for s in sizes])
-    cur.points.foreach_set("radius", (radius_root + (radius_tip - radius_root) * tt).astype(_np.float32))
+    # root taper: strands emerge hair-fine at the hairline and thicken to full radius over 12% of the path
+    _ramp = _np.clip(tt / 0.12, 0.0, 1.0)
+    _rr = (radius_root + (radius_tip - radius_root) * tt) * (_ramp * _ramp * (3.0 - 2.0 * _ramp))
+    cur.points.foreach_set("radius", _rr.astype(_np.float32))
     cobj = bpy.data.objects.new(name, cur)
     obj.users_collection[0].objects.link(cobj)
     cobj.parent = obj
