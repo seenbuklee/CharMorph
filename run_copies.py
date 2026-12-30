@@ -27,7 +27,8 @@ try:
     print("outer:", bcall.call("make_hair_copies", k_per_guide=40, name="cm_hair_outer",
                                seed=23, keep_every=2, radius_root=0.00025, radius_tip=0.00003,
                                spread=0.55, wave_spine=0.0, wave_cycles=1.5,
-                               length_var=0.20, sub_clumps=4), "%.1fs" % (time.time() - t0), flush=True)
+                               length_var=0.20, sub_clumps=4,
+                               az_exclude=((59.0, 69.0), (-69.0, -59.0))), "%.1fs" % (time.time() - t0), flush=True)
     # Layer 3 removed: the random flyaway layer is replaced by placed guides
     # (S-tendril each side, nape S-loops, enlarged low bun coil) in make_hair_clumps.
     # Layer 3 — short hairline fuzz: only front/temple guides (az -86..86) so no spiky halo at the crown/back

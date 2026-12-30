@@ -1230,6 +1230,36 @@ signs); new thin layer cm_hair_wisp (az_keep 59-69, k 8, spread 0.6, wave 0.002,
 0.4) renders the single wisp.
 Numbers pass34: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 2100
 (total 30502 curves); six views 768 px 16 spp pass34.
+[PASS-35] D-13: az_exclude param added to make_hair_copies; base excludes tendril band (59-69);
+new layer cm_hair_wisp (az_keep 59-69, k 8, spread 0.6, wave 0.002, length_var 0.4) renders the
+wisp. Result: front still shows dark vertical temple/cheek strips; left ribbon slightly reduced;
+top unchanged. Numbers: 326 guides; base 18585, outer 6520, fuzz 1344, temple 2100, wisp 248,
+total 28797; pen 0; cov 82 above8=0. Isolation renders (wisp hidden; then wisp+one layer hidden
+each) still show the S lock in left profile -> strips are NOT wisp (nor a single layer; all four
+layers hide tests kept the lock; see note). [PASS-35 NOT reverted; PASS-36 adds outer exclude.]
+[PASS-36] outer layer also az_exclude 59-69: outer 6520 -> 5840 (17 guides fewer); base 18585,
+fuzz 1344, temple 2100, wisp 248, total 28117. Front a second vision read still reports the dark
+temple strips; isolation renders show the S lock persists with wisp hidden, and also with each
+single layer hidden in turn (base, outer, fuzz, temple) -> the lock is drawn by more than one
+layer or the hide call missed prefix matching; unresolved. OWNER STOP ORDER issued here.
+[CORR-01] 2026-12-30 OWNER STOP ORDER (verbatim gist): stop the hair pass loop. Hair almost
+fixed; missing hair patch in front of the ears (a patch that was never made); top of head still
+reads bald -> originate strands from the middle of the temple to fill those places with guide
+hairs. Face is getting worse day by day and more masculine; stop. Use Google GNM and its models;
+let GNM do the fitting first; when it fully fits, bring the model inside Blender and show the
+owner; then use that fitted GNM model over our model to fit the face. ALL hair work is PAUSED
+until the GNM face path is done and shown. Do not run anotheroptional hair pass, do not use
+CharMorph face sliders to approximate the identity again (that is what deformed the face).
+OPEN HAIR ITEMS RECORDED FOR LATER (do not lose): i) front-of-ear hair patch absent (both sides);
+ii) top/crown still reads bald; iii) add temple-origin guide strands to fill top + front-of-ear;
+iv) source of the persistent S cheek lock still unisolated by layer-hide test.
+GNM FACE PATH STARTED: cloned google/gnm; gnm env at gnm-research/env; gnm_head.npz v4.0
+downloaded (53.8 MB); model loads 17821 verts, 253 identity, 383 expression, 4 joints;
+front landmark map built via MediaPipe 468; identity fit to P39 panel 1: weighted RMS 1.53 px
+(ref IOD 111.48 px), coefficients saved gnm-research/weights/gnm_fit_report.json; render montage
+weights/gnm_fit_montage.png. Vision: 2D landmarks align well but clay shape still reads longer,
+heavier, more masculine than the reference (needs depth/profile constraint, expression and
+shape review before it is shown in Blender).
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
