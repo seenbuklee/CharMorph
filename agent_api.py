@@ -777,6 +777,12 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p, rr = arc(sgn * thb, e0b, 122.0, steps=max(steps_front // 2, 8))
             if p:
                 spines.append(finish(p, rr, j))
+    # ear-top crescent fillers: short guides rooted just above the ear top (az 92-100, el 12-13)
+    for sgn in (1.0, -1.0):
+        for j, (thb, e0b) in enumerate(((92.0, 12.0), (96.0, 13.0), (100.0, 12.0))):
+            p, rr = arc(sgn * thb, e0b, 122.0, steps=max(steps_front // 2, 8))
+            if p:
+                spines.append(finish(p, rr, j))
     # back hemisphere: rear hairline roots sweeping up over the occiput to T
     _back = [100.0 + 80.0 * j / 32.0 for j in range(33)]
     _back += [-x for x in _back[:-1]]
