@@ -1123,6 +1123,29 @@ outer wave 0); next structural route is to add/reshape guide coverage over the v
 (D-11b/guide layout) rather than further layer scalars.
 Numbers pass25: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1316, temple 3420
 (total 31794 curves); six views 768 px 16 spp pass25.
+[PASS-26] D-11b test: front fan guides n_front 40 -> 56 (guides 342, +16 columns across the
+vertex), swirl 24/-14 restored, outer wave 0. Result NEGATIVE: top still two long shallow
+troughs one each side of the central interlaced braid crossing (same count as pass 24);
+front crown still clumpy/spiky with hard hairline and slab sides; left/back unchanged
+D-12..D-15. Gates: penetration 0; coverage 77 holes above8=0. Conclusion: adding fan columns
+does not close the two flanking gaps; the gaps follow the crossed centre pair, so the swirl
+crossing geometry is the producer. Reverted n_front to 40; next test D-11: centre pair swirl
+-14 -> 0 (keep centre pair straight on the part; neighbours still swirl 24).
+Numbers pass26: 342 guides, 15572 points; base 21546, outer 6840, fuzz 1372, temple 3330
+(total 33088 curves); six views 768 px 16 spp pass26.
+[PASS-27] D-11 test: centre-pair swirl amplitude -14 -> 0 (centre pair stays straight on the
+midline, neighbours still swirl 24), n_front 40. Result NEGATIVE: top still two long pale
+troughs flanking the central dark lock from upper crown to front hairline, read as two part
+lines rather than one; front crown still segmented/spiky, slab sides, hard hairline; left
+profile crown too tall with heavy sideburn slab and oversized bun; back crown too large with
+pronounced central groove and oversized shaggy bun. Gates: penetration 0; coverage 82 holes
+above8=0. THREE consecutive passes (25,26,27) failed to reduce the top trough count below 2:
+per [V3-24.2] the swirl/guide-count family is closed. Reverted centre amp to -14 (pass 24
+state: swirl 24/-14, outer wave 0, n_front 40). Next family: remove the swirl mechanism
+entirely and redesign the vertex guide block (straight-back centre-part layout with a
+dedicated narrow centre gap and explicit crown fill guides) in make_hair_clumps.
+Numbers pass27: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1358, temple 3450
+(total 31866 curves); six views 768 px 16 spp pass27.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1672,6 +1695,10 @@ terms, apply it first, then report the pass. Never argue the summary back at him
 [ADD-04] 2026-12-30 PASS-25 swirl/crossover 0 test negative (five midline troughs, harsh centre
   gap); reverted swirl to 24/-14, outer wave 0 kept; root cause now assigned to guide coverage
   over the vertex; evidence out/compare pass25 renders/montages/numbers saved.
+[ADD-05] 2026-12-30 PASS-26 (n_front 56) and PASS-27 (centre pair straight, -14 -> 0) both
+  negative: top retains two flanking troughs; swirl/guide-count family closed per V3-24.2;
+  reverted to pass 24 state; pass26/pass27 evidence saved; next: redesign vertex guide block
+  without swirl (straight-back centre part with explicit crown fill).
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
