@@ -24,11 +24,12 @@ OUT_BLEND = os.environ.get("FIT_OUT", BASE + "/gnm_whole_character.blend")
 REPORT = os.environ.get("FIT_REPORT", BASE + "/gnm_whole_character_report.json")
 TARGETS = {"height_cm": 162.0, "bust_cm": 86.0, "waist_cm": 71.0, "hip_cm": 94.0, "inseam_cm": 74.0}
 FIT_KEYS = ["bust_cm", "waist_cm", "hip_cm", "inseam_cm"]
-WANT = ["Waist_Width", "Waist_Hips_Width", "Waist_GluteSize", "Fat_Hips", "Chest_Breast_Size"]
+WANT = ["Waist_Hips_Width", "Waist_GluteSize", "Chest_RibWidth", "Chest_FemaleFlatChested",
+        "Stomach_Bloating", "Legs_Thigh_Gap", "Legs_Thigh_Size"]
 T_VEC = np.array([TARGETS[k] for k in FIT_KEYS])
 H_FD = 0.08
 DAMP = 0.35
-ITERS = 4
+ITERS = 3
 
 
 def main():
