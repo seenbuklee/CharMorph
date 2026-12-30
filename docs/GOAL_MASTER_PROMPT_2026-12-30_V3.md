@@ -1173,6 +1173,29 @@ to the next open annotated defect D-13 (sideburn slab/temple slab), returning to
 redesigned vertex strategy.
 Numbers pass29: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 3480,
 crown 576 (total 32458 curves); six views 768 px 16 spp pass29.
+[PASS-30] D-13 test: tendril guide thinned in make_hair_clumps (rv 0.35 -> 0.08 radius_mid,
+off 0.003+0.004 -> 0.002+0.002). Result NEGATIVE: left profile still shows broad dark S
+ribbon slab on cheek; front still slab sideburns. Isolation renders (left view, 768 px 16
+spp): with cm_hair_temple hidden the slab PERSISTS; with cm_children_py (base) hidden the
+slab DISAPPEARS (bare cheek, only faint wisp). So the slab is produced by BASE copies, not
+temple. Cause found by reading make_hair_copies: per-copy waviness wavamp = uniform(0.003,
+0.009) m is added along N for EVERY guide regardless of guide radius; on the 18-point tendril
+guide 63 copies each wiggle 3-9 mm -> ~15 mm wide ribbon. Gates: penetration 0; coverage 82
+above8=0. Next: scale waviness to guide radius.
+Numbers pass30: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 3480
+(total 31882 curves); six views 768 px 16 spp pass30; iso renders iso_notemple_p30,
+iso_nobase_p30 saved.
+[PASS-31] D-13 fix: in make_hair_copies per-copy waviness changed from fixed uniform(0.003,
+0.009) m to uniform(0.5, 1.5) * min(mean guide radius, 0.006) m. Normal guides (6 mm) keep
+the same 3-9 mm waviness range; thin guides (tendril 0.48 mm) now wave 0.24-0.72 mm. Result
+POSITIVE (partial): left profile sideburn is no longer the heavy dark slab; it is reduced to
+a curved dark ribbon strand, still heavier/solid than the reference delicate wisp; front
+still shows dark sideburn pieces (temple layer duplicates the tendril guide); crown/back/top
+unchanged (D-11 two troughs, D-12 spikes, D-14 bare behind-ear/nape, D-15 bun). Gates:
+penetration 0; coverage 82 above8=0. Kept the waviness change; reverted nothing. Next: remove
+tendril root band from temple layer az_keep (55..92 -> 70..92) so the tendril is only in base.
+Numbers pass31: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 3480
+(total 31882 curves); six views 768 px 16 spp pass31.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1733,6 +1756,11 @@ terms, apply it first, then report the pass. Never argue the summary back at him
   negative: top two troughs unchanged, front crown gains loop/spiky tufts; reverted. D-11
   parked after 6 negative passes (24-29) with families: rope count, swirl/guide count,
   crown cover; evidence pass29 saved; next pass starts D-13 (sideburn slab/temple slab).
+[ADD-08] 2026-12-30 PASS-30 tendril guide radius 0.35 -> 0.08 negative; isolation renders
+  prove the cheek slab comes from base-layer copies with fixed 3-9 mm per-copy waviness.
+[ADD-09] 2026-12-30 PASS-31 waviness scaled to min(mean guide radius, 0.006) positive partial:
+  left profile slab reduced to ribbon strand; tendril still duplicated in temple layer
+  (az_keep 55-92); next remove tendril band from temple layer.
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
