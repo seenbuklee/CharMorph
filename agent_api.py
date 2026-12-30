@@ -837,9 +837,9 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             r = ray_len(v)
             if r is None:
                 continue
-            off = 0.003 + 0.004 * float(_np.sin(_np.pi * min(t * 1.6, 1.0)))
+            off = 0.002 + 0.002 * float(_np.sin(_np.pi * min(t * 1.6, 1.0)))
             p_t.append(_np.array([cx, cy, C.z]) + v * (r + off))
-            rr_t.append(radius_mid * 0.35)
+            rr_t.append(radius_mid * 0.08)  # PASS-30: tendril guide thinned (was 0.35) so copy spread is a wisp, not a slab
         if p_t:
             spines.append((p_t, rr_t))
     # nape loops: small S-curls behind the ear and under the bun
