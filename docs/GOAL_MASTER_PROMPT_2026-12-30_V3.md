@@ -1209,6 +1209,16 @@ narrowing. Next D-13 step: thin the temple-front fan guides (az 72-80) in base o
 copy band, judged on front + left profile.
 Numbers pass32: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 2100
 (total 30502 curves); six views 768 px 16 spp pass32.
+[PASS-33] D-13 test: front-fan temple guides |th|>70 given radius x0.35 in make_hair_clumps
+(same thinning rule as the tendril guide). Result NEGATIVE: front still reads thick abrupt
+dark slab-like strips at both temple/cheek; left profile vision reports a heavy S ribbon on
+cheek and another thick hooked loop behind the ear/nape (no better than pass 32); crown/hairline
+unchanged. Gates: penetration 0; coverage 82 above8=0. Reverted the x0.35 thinning; state is
+pass 32 + temple az_keep 70-92. Next D-13 lever: temple-root guides (az 68/73/78 el 22/18/15)
+in make_hair_clumps are full-radius (6 mm) and root in front of the ear; thin/raise those or
+shorten their arcs, judged front + left profile.
+Numbers pass33: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 2100
+(total 30502 curves); six views 768 px 16 spp pass33.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1777,6 +1787,9 @@ terms, apply it first, then report the pass. Never argue the summary back at him
 [ADD-10] 2026-12-30 PASS-32 temple az_keep 70-92 positive partial: left profile has small
   tuft + one isolated thin S tendril (no heavy slab); front still shows solid dark temple/
   cheek strips from front-fan temple guides az 72-80; next thin that band.
+[ADD-11] 2026-12-30 PASS-33 front-fan |az|>70 radius x0.35 negative: front strips remain,
+  left profile reports heavy S ribbon again; reverted to pass-32 state; next: temple-root
+  guides az 68/73/78 el 22/18/15.
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
