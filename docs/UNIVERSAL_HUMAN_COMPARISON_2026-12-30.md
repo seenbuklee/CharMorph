@@ -114,3 +114,26 @@ Head Textures (1 GB pack):
 - For gradient-based fitting: split the objective - geometry (landmark/morph fit, already
   working) vs appearance (fit base tone + SSS depth + roughness to reference colour statistics;
   the rest are generated, not fitted).
+
+## 6. Cross-check against two external reviews + Blender 5.3 Principled facts (30 Dec)
+
+Verified locally with bpy 5.3.1:
+- Principled BSDF inputs now include Subsurface Method (BURLEY / RANDOM_WALK / RANDOM_WALK_SKIN
+  / RANDOM_WALK_LEGACY), Subsurface IOR, Subsurface Anisotropy, Coat Weight/Roughness/IOR/Tint/
+  Normal, Sheen Weight/Roughness/Tint, Diffuse Roughness, Thin Wall, Thin Film.
+- CharMorph Vitruvian skin (node group VitruvianSkin) already uses RANDOM_WALK_SKIN, aniso 0.8,
+  Subsurface Scale 0.005, Roughness 0.43, Specular IOR Level 0.5, Coat 0, Sheen 0. Textures:
+  4K EXR (skin_disp 233 MB/tile, skin_light/dark_col 46 MB/tile, cavity_rough_coat 27 MB/tile).
+  So the "old skin model" numbers quoted from CharMorph-db (8-bit height, spec 0.025,
+  roughness 0.3, sss 14/5/3 mm, Voronoi pores in UV) describe the MB-Lab characters, not
+  Vitruvian.
+- Missing on Vitruvian: pore-level high-frequency displacement, separate roughness/SSS maps,
+  seam/coat (0), sheen/vellus (0), wrinkle maps, tension maps.
+Procedural route (no image authoring): RWS_SKIN + aniso 0.8 (already), Subsurface Scale ~0.01,
+Coat 0.1-0.25 / Coat Roughness 0.15-0.35 / IOR 1.45 (sebum film), Sheen 0.1-0.25 / rough 0.4
+(vellus), Diffuse Roughness 0.3-0.5; procedural bump = object-space Voronoi pores (~0.3-0.7 mm)
++ fine Noise + stretched mid-frequency wrinkle noise via Bump node; roughness variation noise
+around 0.35-0.45 times existing cavity map; SSS mask from Geometry Nodes curvature/region
+attribute instead of image; tension-map GN group for dynamic wrinkle bump (no maps).
+Honest limit: sculpted anatomical pore flow and per-expression stretched pore maps cannot be
+matched exactly procedurally; if needed later, bake our own procedural stack to 4K maps.
