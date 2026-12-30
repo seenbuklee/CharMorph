@@ -691,28 +691,30 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         return _np.array([_np.sin(th) * _np.cos(al), -_np.cos(th) * _np.cos(al), _np.sin(al)])
 
     def arc(theta, a0, a1, steps=9):
+        """Reference flow: rise from the hairline to the crown keeping azimuth, then sweep
+        BACK over the crown and down the occiput to the bun (azimuth -> 180 during descent).
+        Lift only in the front/crown rise, scaled by cos(theta) so sides stay close."""
         pts, rr = [], []
-        b0 = int(_np.floor((theta + 180.0) / 10.0))
-        if use_hairline_bins:
-            a0 = a0_bins.get(b0, a0)
+        tT = 180.0 if theta >= 0 else -180.0
+        lf = max(0.0, float(_np.cos(_np.radians(theta))))
         for i in range(steps):
             t = i / (steps - 1)
-            if t < 0.45:
-                _u = min(t / 0.45, 1.0)
-                ang = a0 + (88.0 - a0) * (_u * _u) + 14.0 * float(_np.sin(_np.pi * _u))
-            elif t < 0.70:
-                ang = 88.0
+            if t < 0.30:
+                u = t / 0.30
+                ang = a0 + (86.0 - a0) * (u * u)
+                th_i = theta
+                lift = 0.014 * lf * float(_np.sin(_np.pi * u)) * min(1.0, u * 2.0)
             else:
-                ang = 88.0 + (alT + 6.0 - 88.0) * ((t - 0.70) / 0.30)
-            w_t = max(0.0, (t - 0.85) / 0.15)
-            tT = 180.0 if theta >= 0 else -180.0
-            th_i = theta + (tT - theta) * (w_t * w_t * (3 - 2 * w_t))
+                v = (t - 0.30) / 0.70
+                sv = v * v * (3.0 - 2.0 * v)
+                ang = 86.0 + (alT - 86.0) * sv
+                th_i = theta + (tT - theta) * sv
+                lift = 0.0
             r = ray_len(sph(th_i, ang))
             if r is None:
                 continue
             rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
                 if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
-            lift = 0.022 * float(_np.sin(_np.pi * min(t / 0.45, 1.0))) * min(1.0, t / 0.2)
             pts.append(_np.array([cx, cy, C.z]) + sph(th_i, ang) * (r + rad * 0.85 + lift))
             rr.append(rad)
         return pts, rr
@@ -761,8 +763,9 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             spines.append(finish(p, rr, k))
     for sgn in (1.0, -1.0):
         for j in range(n_side):
-            th = sgn * (72.0 + 40.0 * j / max(n_side - 1, 1))
-            p, rr = ear_arc(th)
+            th = sgn * (74.0 + 40.0 * j / max(n_side - 1, 1))
+            a0s = 32.0 - 20.0 * j / max(n_side - 1, 1)
+            p, rr = arc(th, a0s, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
     # crown meridians: fill the wedge between the front fan (|az|<=80) and the side ear arcs
