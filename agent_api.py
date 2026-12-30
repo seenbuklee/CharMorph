@@ -707,6 +707,13 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             else:
                 v = (float(_np.sin((1.0 - t) * omega)) * v0 + float(_np.sin(t * omega)) * v1) / float(_np.sin(omega))
             v = v / (float(_np.linalg.norm(v)) + 1e-12)
+            # part swirl: near-centre strands sweep sideways while passing over the crown (centre part
+            # opens left and right instead of a radial fan of spikes at the vertex)
+            if abs(theta) < 30.0:
+                _sg = 1.0 if theta >= 0 else -1.0
+                _sw = _np.radians(20.0) * float(_np.sin(_np.pi * t)) * max(0.0, 1.0 - abs(theta) / 30.0) * _sg
+                _c, _s = float(_np.cos(_sw)), float(_np.sin(_sw))
+                v = _np.array([v[0] * _c - v[1] * _s, v[0] * _s + v[1] * _c, v[2]])
             th_i = float(_np.degrees(_np.arctan2(v[0], -v[1])))
             r = ray_len(v)
             if r is None:
