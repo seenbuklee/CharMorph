@@ -605,7 +605,8 @@ def hair_mod_info():
 
 def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.004,
                      radius_tie=0.006, seg=10, name="cm_clumps", tail_len=0.0, seed=7,
-                     a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.022, n_side=8):
+                     a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.022, n_side=8,
+                     use_hairline_bins=False):
     """Clump-as-primitive blockout: each spine becomes a bundle of spindle ('ice-cream') strands.
 
     Strands: offset around the spine, tapered r(t) = r_spine * (0.25 + 0.75*sin(pi*t)^0.8),
@@ -692,7 +693,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
     def arc(theta, a0, a1, steps=9):
         pts, rr = [], []
         b0 = int(_np.floor((theta + 180.0) / 10.0))
-        a0 = a0_bins.get(b0, a0)
+        if use_hairline_bins:
+            a0 = a0_bins.get(b0, a0)
         for i in range(steps):
             t = i / (steps - 1)
             if t < 0.45:
