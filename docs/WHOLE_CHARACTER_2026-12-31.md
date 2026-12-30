@@ -6,20 +6,26 @@ Report: `gnm_whole_character_report.json` (same folder)
 ## What was finished
 - Head: GNM fitted head identity via live Geometry Nodes (`CM_GNM_Head`), see GNM_CHARMORPH_GN_TRANSFER_2026-12-30.md.
 - Body: CharMorph body L2 controls fitted to PDF tape by vectorised Gauss-Newton on
-  `measure_body` (controls: Waist_Width 1.0, Waist_Hips_Width 0.6933, Waist_GluteSize 0.8985,
-  Fat_Hips 0.0, Chest_Breast_Size 0.0); uniform height scale 0.9273; GNM_HEAD_SRC matrix synced.
+  `measure_body`. v2 controls: Waist_Hips_Width 0.7294, Waist_GluteSize 0.9403,
+  Chest_RibWidth 0.0, Chest_FemaleFlatChested 0.7529, Stomach_Bloating 0.6,
+  Legs_Thigh_Gap 0.0, Legs_Thigh_Size 0.6; v1 controls at bounds retained:
+  Waist_Width 1.0, Chest_Breast_Size 0.0, Fat_Hips 0.0. Uniform height scale 0.9273; GNM_HEAD_SRC synced.
+  (v1 kept as `gnm_whole_character_v1.blend`; v2 is the canonical `gnm_whole_character.blend`.)
 - Rig (Rigify), 186 shape keys, 4 UV layers, materials, vertex groups unchanged; CM_GNM_Head stays
   modifier 0 before armature.
 
 ## Measured (final blend, measure_body)
 - height 162.0 cm (target 162, 0.0)
-- bust 88.6 (target 86, +2.6)
-- waist 69.7 (target 71, -1.3)
-- hip 94.1 (target 94, +0.1)
-- inseam 77.5 (target 74, +3.5)
-- baseline before fit at 162 scale: bust 88.6, waist 65.9, hip 87.7, inseam 75.8
+- bust 86.0 (target 86, 0.0)
+- waist 70.4 (target 71, -0.6)
+- hip 94.0 (target 94, 0.0)
+- inseam 77.1 (target 74, +3.1; no CharMorph leg length or crotch control, gap/size at bounds)
+- baseline before any fit at 162 scale: bust 88.6, waist 65.9, hip 87.7, inseam 75.8
 - 26,656 head mask verts moved by GNM head delta; outside-mask 0.0 m on non-rigged char,
   corrective-smooth coupling 2.8 mm outside on rigged char.
+- Phase 6 material integrity check PASS (`tests/check_skin_materials.py`): 8 materials, 18 images
+  (4K Vitruvian UDIM EXR set present), 4 UV layers, 186 shape keys, UDIM.Skin on 105,144 polys;
+  no material remap needed on this topology-preserving route.
 
 ## Rejected body route (finding)
 GNM fitted body mesh (`body_fitted_v3.npz`, `body_fitted_final.npz`) contains a torso skin patch of
@@ -35,11 +41,12 @@ and materials untouched; no Phase 6 material remap needed.
 - Clay whole-body grid: clean adult female, no spikes/tears; 4-view superimposition: head centred,
   torso height close; arms are A-pose vs reference arms-down; feet wider (A-pose) than reference.
 
-## What plan V1 still has open (Phases 6-8)
-- Phase 6: no material remap needed (topology kept); only skin-look check after body fit.
+## What plan V1 still has open (Phases 7-8)
+- Phase 6 done: no material remap needed; skin/material integrity check passed.
 - Phase 7: hair — paused list: front-of-ear patch, top bald, temple guide strands, S cheek lock source;
-  then D-11..D-15 on the new head.
-- Phase 8: clothing/accessories — sari, blouse, bindi, earrings, bangle, bare feet, cloth simulation (AC9).
+  then D-11..D-15 on the new head. Existing v4 hair groom is not yet re-attached to this GNM-head character.
+- Phase 8: clothing/accessories — saree (Marvelous Designer UI/controls like AC9), blouse, bindi,
+  earrings, bangle, bare feet; AC9 cloth simulation deferred to this phase.
 
 ## Artifacts / scripts
 - `tools/finish_body_tape.py` (vectorised Gauss-Newton body fit), `tools/gnm_body_transfer.py`
