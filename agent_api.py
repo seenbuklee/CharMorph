@@ -1368,6 +1368,7 @@ def hair_coverage_probe(guide_name="cm_clumps_guides", bin_deg=5.0,
     az = _np.degrees(_np.arctan2(rel[:, 0], -rel[:, 1]))
     el = _np.degrees(_np.arcsin(rel[:, 2] / r))
     uncovered = []
+    covered_by_az = {}
     for e0 in _np.arange(el_range[0], el_range[1], bin_deg):
         for a0 in _np.arange(az_range[0], az_range[1], bin_deg):
             am = a0 + bin_deg * 0.5
@@ -1387,7 +1388,10 @@ def hair_coverage_probe(guide_name="cm_clumps_guides", bin_deg=5.0,
             gap = _np.abs(r[sel] - skin_r).min()
             if gap > max_gap:
                 uncovered.append((round(float(am), 1), round(float(em), 1), round(float(gap) * 1000, 1)))
-    return {"cells": len(uncovered), "uncovered_az_el_gap_mm": uncovered[:80],
+            else:
+                covered_by_az.setdefault(int(a0), []).append(round(float(em), 1))
+    return {"cells": len(uncovered), "uncovered_az_el_gap_mm": uncovered[:20],
+            "min_covered_el_by_az": {int(k): [min(v), len(v)] for k, v in sorted(covered_by_az.items())},
             "note": "gap None = no guide point in cell; gap mm = nearest guide above skin"}
 
 
