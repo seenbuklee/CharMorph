@@ -1268,7 +1268,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00005, radius_tip=0.00002,
-                     spread=1.2, twist_deg=60.0):
+                     spread=1.2, twist_deg=60.0, root_hug=0.35):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
@@ -1284,6 +1284,9 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
     dg.points.foreach_get("position", pos)
     dg.points.foreach_get("radius", rad)
     pos = pos.reshape(-1, 3).astype(_np.float64)
+    zc = float(pos[:, 2].max())
+    tp = pos[pos[:, 2] > zc - 0.05]
+    Cest = _np.array([tp[:, 0].mean(), tp[:, 1].mean(), zc - 0.095])
     rng = _np.random.default_rng(seed)
     old = bpy.data.objects.get(name)
     if old:
@@ -1309,6 +1312,7 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         t = _np.linspace(0.0, 1.0, ns)
         shape = 0.25 + 0.75 * _np.sin(_np.pi * t) ** 0.8
         K = int(k_per_guide)
+        hug = (rng.random(K) < root_hug).astype(_np.float64)
         phi = rng.uniform(0, 2 * _np.pi, size=K)[:, None]
         sc = rng.uniform(0.15, 1.0, size=K)[:, None]
         amp = (rr * spread)[None, :] * shape[None, :] * sc
@@ -1317,6 +1321,9 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         disp += rng.uniform(-0.0006, 0.0006, size=(K, ns, 3))
         pull = (1.0 - 0.6 * t ** 2)[None, :, None]
         Pk = P[None, :, :] + disp * pull
+        rel = P - Cest
+        ru = rel / (_np.linalg.norm(rel, axis=1, keepdims=True) + 1e-12)
+        Pk = Pk - hug[:, None, None] * ru[None, :, :] * ((rr * 0.9)[None, :] * shape[None, :])[:, :, None]
         out_pts.append(Pk.reshape(-1, 3))
         sizes.extend([ns] * K)
     allp = _np.concatenate(out_pts).astype(_np.float32)
