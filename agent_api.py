@@ -762,6 +762,13 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p, rr = ear_arc(th)
             if p:
                 spines.append(finish(p, rr, j))
+    # crown meridians: fill the wedge between the front fan (|az|<=80) and the side ear arcs
+    for sgn in (1.0, -1.0):
+        for j, thc in enumerate((84.0, 92.0, 100.0, 108.0)):
+            for a0c in (40.0, 62.0):
+                p, rr = arc(sgn * thc, a0c, 122.0, steps=max(steps_front // 2, 8))
+                if p:
+                    spines.append(finish(p, rr, j))
     # back hemisphere: rear hairline roots sweeping up over the occiput to T
     _back = [100.0 + 80.0 * j / 12.0 for j in range(13)]
     _back += [-x for x in _back[:-1]]
