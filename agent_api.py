@@ -767,7 +767,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 spines.append(finish(p, rr, j))
     # crown meridians: fill the wedge between the front fan (|az|<=80) and the side ear arcs
     for sgn in (1.0, -1.0):
-        for j, thc in enumerate((84.0, 92.0, 100.0, 108.0, 116.0)):
+        for j, thc in enumerate((84.0, 92.0, 100.0, 108.0, 116.0, 124.0, 132.0)):
             for a0c in (18.0, 34.0, 50.0, 66.0):
                 p, rr = arc(sgn * thc, a0c, 122.0, steps=steps_front)
                 if p:
@@ -787,6 +787,12 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
     # temple transition: bridge front hairline (el 34) down to the side roots (el 12) at az 72-80
     for sgn in (1.0, -1.0):
         for j, (thb, e0b) in enumerate(((72.0, 26.0), (76.0, 22.0), (80.0, 18.0))):
+            p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
+            if p:
+                spines.append(finish(p, rr, j))
+    # low-band fillers: ear-top level in front of the ear (az 74-78) and behind it (az 112-124), measured bare
+    for sgn in (1.0, -1.0):
+        for j, (thb, e0b) in enumerate(((74.0, 2.0), (78.0, 2.0), (112.0, 2.0), (118.0, 2.0), (124.0, 2.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
