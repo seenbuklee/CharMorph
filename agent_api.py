@@ -1436,7 +1436,7 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         disp = (amp * _np.cos(ang))[..., None] * N[None, :, :] + (amp * _np.sin(ang))[..., None] * B[None, :, :]
         disp += rng.uniform(-0.0006, 0.0006, size=(K, ns, 3))
         # per-copy waviness so clumps do not fuse into a smooth dome
-        wavamp = rng.uniform(0.003, 0.009, size=(K, 1))
+        wavamp = rng.uniform(0.5, 1.5, size=(K, 1)) * float(min(_np.mean(rr), 0.006))  # PASS-31: waviness capped at guide radius 6mm (thin guides stay thin)
         wavph = rng.uniform(0.0, 1.0, size=(K, 1))
         disp += (wavamp * _np.sin(2 * _np.pi * (1.4 * t[None, :] + wavph)))[..., None] * N[None, :, :]
         pull = (1.0 - 0.6 * t ** 2)[None, :, None]
