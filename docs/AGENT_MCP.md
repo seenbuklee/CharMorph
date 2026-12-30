@@ -221,3 +221,14 @@ hand: 8K bump/displacement, pore textures baked from sculpts, high-frequency pro
 bumps, separate painted melanin layer with alpha, B&W SSS mask to curtail depth at eyelids/
 nose/ears, "keep the bumps crisp". CharMorph Vitruvian has 4K colour UDIMs only, no pore
 normal, no SSS mask, no vellus hair, simple eyes. Next: tie-back hair via GN curves.
+
+Skin realism layers L1-L3 (30 Dec, patched into Vitruvian char.blend by tools/patch_vitruvian_skin.py;
+backup char.blend.bak-20261230): three new material sliders, default 0 = old look, all see-through:
+  "Pore Strength"  object-space Voronoi F1 at 0.7 mm -> Bump (0.35 mm) -> base Normal + Coat Normal
+  "Coat Weight"    second narrow specular lobe (Principled Coat, IOR 1.45, Coat Roughness = Sebum Roughness)
+  "Fuzz Weight"    vellus fuzz (Principled Sheen, roughness 0.45, warm tint)
+They are VALUE nodes in the CharMorphSettings group, so the artist sees them in the CharMorph
+Materials panel and agents see them in inspect()['materials'] (36 entries) / set_skin().
+A/B (Cycles CPU 512 px 24 sp, same camera): rms diff vs off: pores 1.34, coat 0.99, fuzz 6.75, all 7.18.
+Vision: pores kill the airbrushed look; coat alone reads as lacquer on smooth plastic (use with pores);
+fuzz gives grazing halo, alone slightly hazy; all three most coherent. EEVEE check pending.
