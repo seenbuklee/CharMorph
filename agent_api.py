@@ -1445,6 +1445,44 @@ def ray_grid_probe(az_list=(86.0, 90.0, 94.0, 98.0, 102.0, 106.0, 110.0, 120.0, 
     return out
 
 
+def guide_points_probe(az_range=(88.0, 112.0), el_range=(-4.0, 26.0),
+                       guide_name="cm_clumps_guides"):
+    """List guide-curve points whose (az, el) falls in the given window, per curve index —
+    shows whether any guide actually has points in a region."""
+    import numpy as _np
+    g = bpy.data.objects.get(guide_name)
+    if g is None:
+        return {"error": "guides missing"}
+    me = _obj().evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    co = _np.empty(len(me.vertices) * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    _obj().evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    top = co[co[:, 2] > zmax - 0.05]
+    C = _np.array([float(top[:, 0].mean()), float(top[:, 1].mean()), zmax - 0.095])
+    d = g.data
+    n = len(d.points)
+    pos = _np.empty(n * 3, dtype=_np.float32)
+    d.points.foreach_get("position", pos)
+    pos = pos.reshape(-1, 3).astype(_np.float64)
+    sizes = [len(c.points) for c in d.curves]
+    rel = pos - C
+    r = _np.linalg.norm(rel, axis=1) + 1e-12
+    az = _np.degrees(_np.arctan2(rel[:, 0], -rel[:, 1]))
+    el = _np.degrees(_np.arcsin(rel[:, 2] / r))
+    idx = _np.concatenate([_np.full(s, i, dtype=_np.int32) for i, s in enumerate(sizes)])
+    sel = (az >= az_range[0]) & (az <= az_range[1]) & (el >= el_range[0]) & (el <= el_range[1])
+    rows = []
+    for i in _np.unique(idx[sel])[:40]:
+        m = sel & (idx == i)
+        rows.append([int(i), int(m.sum()),
+                     [round(float(x), 1) for x in az[m][:4]],
+                     [round(float(x), 1) for x in el[m][:4]]])
+    return {"curves_hit": len(_np.unique(idx[sel])), "points_hit": int(sel.sum()),
+            "sample": rows}
+
+
 def hair_debug_guides(path=None, size=0.20, res=1024, samples=12):
     """Debug view: hide children, show the clump guide curves in emissive red (thickened) and
     render the ear crop — tells whether a guide actually crosses the bare band."""
