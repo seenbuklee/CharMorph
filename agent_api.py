@@ -769,26 +769,26 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
     for sgn in (1.0, -1.0):
         for j, thc in enumerate((84.0, 92.0, 100.0, 108.0, 116.0)):
             for a0c in (18.0, 34.0, 50.0, 66.0):
-                p, rr = arc(sgn * thc, a0c, 122.0, steps=max(steps_front // 2, 8))
+                p, rr = arc(sgn * thc, a0c, 122.0, steps=steps_front)
                 if p:
                     spines.append(finish(p, rr, j))
     # bridge guides: radial-start in the side/behind-ear band measured bare by hair_coverage_probe
     for sgn in (1.0, -1.0):
         for j, (thb, e0b) in enumerate(((86.0, 6.0), (104.0, 6.0), (112.0, 8.0), (122.0, 8.0), (132.0, 6.0))):
-            p, rr = arc(sgn * thb, e0b, 122.0, steps=max(steps_front // 2, 8))
+            p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
     # ear-top crescent fillers: short guides rooted just above the ear top (az 92-100, el 12-13)
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((92.0, 12.0), (96.0, 13.0), (100.0, 12.0))):
-            p, rr = arc(sgn * thb, e0b, 122.0, steps=max(steps_front // 2, 8))
+        for j, (thb, e0b) in enumerate(((88.0, 12.0), (90.0, 12.0), (92.0, 12.0), (94.0, 12.0), (96.0, 13.0), (98.0, 12.0), (100.0, 12.0))):
+            p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
     # back hemisphere: rear hairline roots sweeping up over the occiput to T
     _back = [100.0 + 80.0 * j / 32.0 for j in range(33)]
     _back += [-x for x in _back[:-1]]
     for k, th in enumerate(_back):
-        p, rr = arc(th, 4.0, 112.0, steps=max(steps_front // 2, 8))
+        p, rr = arc(th, 4.0, 112.0, steps=steps_front)
         if p:
             spines.append(finish(p, rr, k))
     # bun cluster: short spiral clumps around T forming the low occiput bun
