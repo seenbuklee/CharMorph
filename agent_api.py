@@ -756,10 +756,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
     spines = []
     for k in range(n_front):
         th = -80.0 + 160.0 * k / max(n_front - 1, 1)
-        if abs(th) < 1.5:
-            continue  # hairline centre point only; the part opens on either side of it
-        if abs(th) < 9.0:
-            th = 5.5 if th >= 0 else -5.5
+        if abs(th) < 1.0:
+            th = 1.6 if th >= 0 else -1.6
         # hairline contour: peak at the centre part, curving down toward the temples, small jitter
         a0k = a0_front + 6.0 - 16.0 * (abs(th) / 80.0) ** 1.3 + rng.uniform(-1.2, 1.2)
         p, rr = arc(th, a0k, 122.0, steps=steps_front)
@@ -797,9 +795,9 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
-    # temple roots: small temple/sideburn hairline above and in front of the ear (ear root stays clear)
+    # temple roots: raised above the ear (el 15-22) so they sweep back instead of puffing out sideways
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((66.0, 13.0), (70.0, 11.0), (74.0, 10.0), (78.0, 9.0))):
+        for j, (thb, e0b) in enumerate(((68.0, 22.0), (73.0, 18.0), (78.0, 15.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
