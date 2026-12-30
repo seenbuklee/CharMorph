@@ -1289,7 +1289,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00015, radius_tip=0.00005,
                      spread=1.6, twist_deg=60.0, root_hug=0.0, wave_spine=0.0, wave_cycles=1.6,
-                     keep_every=1, length_var=0.0):
+                     keep_every=1, length_var=0.0, sub_clumps=0):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
@@ -1339,8 +1339,15 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
             P = P + (wave_spine * _np.sin(2 * _np.pi * (wave_cycles * t + phg)))[:, None] * N
         K = int(k_per_guide)
         hug = (rng.random(K) < root_hug).astype(_np.float64)
-        phi = rng.uniform(0, 2 * _np.pi, size=K)[:, None]
-        sc = rng.uniform(0.15, 1.0, size=K)[:, None]
+        if sub_clumps and sub_clumps > 0:
+            ci = _np.arange(K) % int(sub_clumps)
+            cphi = rng.uniform(0, 2 * _np.pi, size=int(sub_clumps))
+            cs = rng.uniform(0.35, 1.0, size=int(sub_clumps))
+            phi = (cphi[ci] + rng.normal(0.0, 0.12, size=K))[:, None]
+            sc = (cs[ci] * rng.uniform(0.85, 1.0, size=K))[:, None]
+        else:
+            phi = rng.uniform(0, 2 * _np.pi, size=K)[:, None]
+            sc = rng.uniform(0.15, 1.0, size=K)[:, None]
         amp = (rr * spread)[None, :] * shape[None, :] * sc
         ang = phi + (_np.radians(twist_deg) * t)[None, :]
         disp = (amp * _np.cos(ang))[..., None] * N[None, :, :] + (amp * _np.sin(ang))[..., None] * B[None, :, :]
