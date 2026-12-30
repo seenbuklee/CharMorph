@@ -1248,7 +1248,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 
 
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
-                     guide_name="cm_clumps_guides", radius_root=0.00009, radius_tip=0.00003,
+                     guide_name="cm_clumps_guides", radius_root=0.00005, radius_tip=0.00002,
                      spread=0.8, twist_deg=120.0):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
