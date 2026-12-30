@@ -1712,6 +1712,44 @@ def hair_pbr_material(targets=("cm_children_py",), name="cm_hair_pbr", melanin=0
     return {"material": m.name, "assigned": done}
 
 
+def skin_audit():
+    """Read-only audit: mesh colour attributes, vertex groups, modifiers and skin-material attribute
+    nodes on every mesh — answers whether anything vertex-painted/burned could exist."""
+    out = {"meshes": [], "skin_materials": {}}
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        me = o.data
+        cols = []
+        for a in getattr(me, "color_attributes", []):
+            try:
+                n = len(a.data)
+                mn = min((d.color[0] + d.color[1] + d.color[2]) / 3.0 for d in a.data[:200]) if n else None
+                mx = max((d.color[0] + d.color[1] + d.color[2]) / 3.0 for d in a.data[:200]) if n else None
+            except Exception:
+                mn = mx = None
+            cols.append([a.name, a.domain, a.data_type, n,
+                         None if mn is None else round(mn, 3), None if mx is None else round(mx, 3)])
+        out["meshes"].append({"name": o.name, "verts": len(me.vertices), "color_attrs": cols,
+                              "vgroups": len(o.vertex_groups),
+                              "vg_sample": [g.name for g in o.vertex_groups][:12],
+                              "mods": [m.type for m in o.modifiers]})
+    for m in bpy.data.materials:
+        if "skin" not in m.name.lower() or not m.use_nodes:
+            continue
+        an = []
+        imgs = []
+        for n in m.node_tree.nodes:
+            if n.bl_idname in ("ShaderNodeVertexColor", "ShaderNodeAttribute"):
+                an.append([n.bl_idname, getattr(n, "layer_name", ""), getattr(n, "attribute_name", "")])
+            if n.bl_idname == "ShaderNodeTexImage" and n.image is not None:
+                imgs.append(n.image.name)
+            if n.bl_idname == "ShaderNodeGroup" and getattr(n, "node_tree", None) is not None:
+                an.append(["Group:" + n.node_tree.name, "", ""])
+        out["skin_materials"][m.name] = {"attr_or_vcol_nodes": an[:20], "images": sorted(set(imgs))[:15]}
+    return out
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
