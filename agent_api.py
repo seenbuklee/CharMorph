@@ -872,15 +872,15 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p_b.append(T + _np.array([rad_c * _np.cos(ang), yoff, rad_c * _np.sin(ang)]))
             rr_b.append(0.011)
         spines.append((p_b, rr_b))
-    # bun centre fill: 8 short clumps rising over the outer face of the bun to close the central recess
-    for c in range(8):
-        a0 = 2 * _np.pi * c / 8
+    # bun plug: 6 spiral clumps around the bun axis filling the outer centre face of the bun
+    for c in range(6):
+        a0 = 2 * _np.pi * c / 6
         p_c, rr_c = [], []
-        for i in range(10):
-            t = i / 9.0
-            ang = a0 + 1.5 * t
-            rad_c = bun_radius * 0.45 * float(_np.sin(0.5 * _np.pi * t))
-            yoff = 0.002 + bun_radius * 0.55 * t
+        for i in range(14):
+            t = i / 13.0
+            ang = a0 + 2 * _np.pi * t
+            rad_c = bun_radius * 0.35 * (1.0 - 0.5 * t)
+            yoff = 0.004 + bun_radius * 0.75 * t
             p_c.append(T + _np.array([rad_c * _np.cos(ang), yoff, rad_c * _np.sin(ang)]))
             rr_c.append(0.012)
         spines.append((p_c, rr_c))
@@ -1360,7 +1360,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00015, radius_tip=0.00005,
                      spread=1.6, twist_deg=60.0, root_hug=0.0, wave_spine=0.0, wave_cycles=1.6,
-                     keep_every=1, length_var=0.0, sub_clumps=0, az_keep=None):
+                     keep_every=1, length_var=0.0, sub_clumps=0, az_keep=None, min_clear=0.0012):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
@@ -1443,6 +1443,21 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         out_pts.append(Pk.reshape(-1, 3))
         sizes.extend([ns] * K)
     allp = _np.concatenate(out_pts).astype(_np.float32)
+    if min_clear > 0:
+        from mathutils.bvhtree import BVHTree as _BVH
+        from mathutils import Vector as _V
+        _bvh = _BVH.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+        _out = allp.copy()
+        for _i in range(len(_out)):
+            _p = _V((float(_out[_i, 0]), float(_out[_i, 1]), float(_out[_i, 2])))
+            _loc, _nrm, _idx, _d = _bvh.find_nearest(_p, 0.05)
+            if _loc is None:
+                continue
+            _dv = _p - _loc
+            if _dv.dot(_nrm) < min_clear:
+                _q = _loc + _nrm * min_clear
+                _out[_i, 0], _out[_i, 1], _out[_i, 2] = _q.x, _q.y, _q.z
+        allp = _out
     cur = bpy.data.hair_curves.new(name)
     cur.add_curves(sizes)
     cur.points.foreach_set("position", allp.reshape(-1))
