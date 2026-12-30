@@ -712,7 +712,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 continue
             rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
                 if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
-            lift = 0.012 * float(_np.sin(_np.pi * min(t / 0.45, 1.0))) * min(1.0, t / 0.2)
+            lift = 0.022 * float(_np.sin(_np.pi * min(t / 0.45, 1.0))) * min(1.0, t / 0.2)
             pts.append(_np.array([cx, cy, C.z]) + sph(th_i, ang) * (r + rad * 0.85 + lift))
             rr.append(rad)
         return pts, rr
@@ -1288,7 +1288,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00005, radius_tip=0.00002,
-                     spread=1.2, twist_deg=60.0, root_hug=0.35):
+                     spread=1.6, twist_deg=60.0, root_hug=0.0):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
@@ -1571,6 +1571,7 @@ def hair_areal_coverage(target="cm_children_py", az_range=(70.0, 130.0), el_rang
             if not hit:
                 continue
             p = _np.array(loc)
+            nrm = _np.array(_nn)
             k = _np.floor(p / cell).astype(_np.int64)
             ok = False
             for dx in (-1, 0, 1):
