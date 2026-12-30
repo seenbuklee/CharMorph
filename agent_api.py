@@ -1375,8 +1375,7 @@ def hair_coverage_probe(guide_name="cm_clumps_guides", bin_deg=5.0,
             d = _np.array([_np.sin(_np.radians(am)) * _np.cos(_np.radians(em)),
                            -_np.cos(_np.radians(am)) * _np.cos(_np.radians(em)),
                            _np.sin(_np.radians(em))])
-            hit, loc, _nrm, _idx = obj.ray_cast(bpy.context.evaluated_depsgraph_get(), tuple(C + d * 0.30),
-                                                tuple(-d))
+            hit, loc, _nrm, _idx = obj.ray_cast(tuple(C + d * 0.30), tuple(-d))
             if not hit:
                 continue
             skin_r = float(_np.linalg.norm(_np.array(loc) - C))
