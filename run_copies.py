@@ -21,7 +21,8 @@ try:
     # Layer 1 — base volume: dense, compact, short-length variation, hugging the guide tubes
     print("base:", bcall.call("make_hair_copies", k_per_guide=63, name="cm_children_py",
                               radius_root=0.00018, radius_tip=0.00003, spread=0.75,
-                              wave_spine=0.004, length_var=0.12, sub_clumps=7), "%.1fs" % (time.time() - t0), flush=True)
+                              wave_spine=0.004, length_var=0.12, sub_clumps=7,
+                              az_exclude=((59.0, 69.0), (-69.0, -59.0))), "%.1fs" % (time.time() - t0), flush=True)
     # Layer 2 — outer locks: every 2nd guide, moderate wave, longer, separated from the base
     print("outer:", bcall.call("make_hair_copies", k_per_guide=40, name="cm_hair_outer",
                                seed=23, keep_every=2, radius_root=0.00025, radius_tip=0.00003,
@@ -43,9 +44,15 @@ try:
                                 sub_clumps=4), "%.1fs" % (time.time() - t0), flush=True)
     # Layer 6 (PASS-29 test, reverted) — crown cover layer over |az|<30 was 576 thin single-rope
     # strands; top troughs unchanged (still two), front crown gained spiky loop tufts: negative.
+    # Layer 6 (PASS-35) — dedicated thin tendril wisp: only the tendril guide band (root az 59-69),
+    # few copies so it reads as one fine wisp instead of 63-copy ribbon; base excludes this band
+    print("wisp:", bcall.call("make_hair_copies", k_per_guide=8, name="cm_hair_wisp",
+                                seed=131, az_keep=((59.0, 69.0), (-69.0, -59.0)),
+                                radius_root=0.00014, radius_tip=0.00003, spread=0.6,
+                                wave_spine=0.002, wave_cycles=1.2, length_var=0.40), "%.1fs" % (time.time() - t0), flush=True)
     print("mat:", bcall.call("hair_pbr_material", melanin=1.0, redness=0.10, rand_c=0.05, rand_r=0.10, roughness=0.62, coat=0.0, radial=0.65, ior=1.45,
                              targets=("cm_children_py", "cm_hair_outer",
-                                      "cm_hair_fuzz", "cm_hair_temple")),
+                                      "cm_hair_fuzz", "cm_hair_temple", "cm_hair_wisp")),
           "%.1fs" % (time.time() - t0), flush=True)
 except Exception as e:
     print("copies FAILED:", str(e)[:300], flush=True)

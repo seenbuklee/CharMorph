@@ -1219,6 +1219,17 @@ in make_hair_clumps are full-radius (6 mm) and root in front of the ear; thin/ra
 shorten their arcs, judged front + left profile.
 Numbers pass33: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 2100
 (total 30502 curves); six views 768 px 16 spp pass33.
+[PASS-34] D-13 test: temple-root guides (az 68/73/78) raised el +6 (to 28/24/21) and radius
+x0.35 in make_hair_clumps. Result NEGATIVE: front still reads dark opaque flat slabs/ribbons
+at both temples/cheeks (not thin wisps); left profile reads reduced S ribbon but too thick and
+detached, oversized spiky bun, thick hooked nape lock (same as pass 32); gates penetration 0,
+coverage 85 above8=0. Reverted both (roots back to el 22/18/15 full radius). Conclusion: the
+front dark strips are the tendril guide copied 63x by the base layer, not the temple-root
+guides. Next: add az_exclude to make_hair_copies; base excludes tendril band (59-69 both
+signs); new thin layer cm_hair_wisp (az_keep 59-69, k 8, spread 0.6, wave 0.002, length_var
+0.4) renders the single wisp.
+Numbers pass34: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 2100
+(total 30502 curves); six views 768 px 16 spp pass34.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1790,6 +1801,9 @@ terms, apply it first, then report the pass. Never argue the summary back at him
 [ADD-11] 2026-12-30 PASS-33 front-fan |az|>70 radius x0.35 negative: front strips remain,
   left profile reports heavy S ribbon again; reverted to pass-32 state; next: temple-root
   guides az 68/73/78 el 22/18/15.
+[ADD-12] 2026-12-30 PASS-34 temple-root el+6 and x0.35 negative (front strips remain, left
+  ribbon thick); reverted. Diagnosis: front strips = tendril guide copied 63x by base layer;
+  PASS-35 adds az_exclude to make_hair_copies and a thin cm_hair_wisp layer.
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in

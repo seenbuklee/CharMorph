@@ -803,12 +803,11 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
-    # temple roots: raised above the ear (PASS-34: el +6) and thinned (x0.35) so they sweep back as fine temple hair
+    # temple roots: raised above the ear (el 15-22) so they sweep back instead of puffing out sideways
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((68.0, 28.0), (73.0, 24.0), (78.0, 21.0))):
+        for j, (thb, e0b) in enumerate(((68.0, 22.0), (73.0, 18.0), (78.0, 15.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
-                rr = [float(v) * 0.35 for v in rr]
                 spines.append(finish(p, rr, j))
     # low-band fillers: behind the ear only. No roots at ear or sideburn level in front of the ear:
     # those vertical strands rooted at el 0.5-2 were the temple curtain over the ear root.
@@ -1369,9 +1368,11 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00015, radius_tip=0.00005,
                      spread=1.6, twist_deg=60.0, root_hug=0.0, wave_spine=0.0, wave_cycles=1.6,
-                     keep_every=1, length_var=0.0, sub_clumps=0, az_keep=None, min_clear=0.0022):
+                     keep_every=1, length_var=0.0, sub_clumps=0, az_keep=None, az_exclude=None,
+                     min_clear=0.0022):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
-    carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
+    carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide.
+    az_keep: root-azimuth whitelist ranges; az_exclude: root-azimuth blacklist ranges (applied after az_keep)."""
     import numpy as _np
     obj = _obj()
     src = bpy.data.objects.get(guide_name)
@@ -1403,6 +1404,10 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         if az_keep:
             _az0 = float(_np.degrees(_np.arctan2(P[0][0] - Cest[0], -(P[0][1] - Cest[1]))))
             if not any(lo <= _az0 <= hi for lo, hi in az_keep):
+                continue
+        if az_exclude:
+            _az1 = float(_np.degrees(_np.arctan2(P[0][0] - Cest[0], -(P[0][1] - Cest[1]))))
+            if any(lo <= _az1 <= hi for lo, hi in az_exclude):
                 continue
         T = _np.zeros_like(P)
         T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]
