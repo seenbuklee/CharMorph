@@ -1289,7 +1289,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00015, radius_tip=0.00005,
                      spread=1.6, twist_deg=60.0, root_hug=0.0, wave_spine=0.0, wave_cycles=1.6,
-                     keep_every=1, length_var=0.0, sub_clumps=0):
+                     keep_every=1, length_var=0.0, sub_clumps=0, az_keep=None):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
@@ -1320,6 +1320,10 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         off += ns
         if keep_every > 1 and (gi % keep_every):
             continue
+        if az_keep:
+            _az0 = float(_np.degrees(_np.arctan2(P[0][0] - Cest[0], -(P[0][1] - Cest[1]))))
+            if not any(lo <= _az0 <= hi for lo, hi in az_keep):
+                continue
         T = _np.zeros_like(P)
         T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]
         T = T / (_np.linalg.norm(T, axis=1, keepdims=True) + 1e-12)
