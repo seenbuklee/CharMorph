@@ -1247,6 +1247,84 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
             "density": density, "radius": radius, "clump": clump}
 
 
+def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
+                     guide_name="cm_clumps_guides", radius_root=0.00009, radius_tip=0.00003,
+                     spread=0.8, twist_deg=120.0):
+    """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
+    carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
+    import numpy as _np
+    obj = _obj()
+    src = bpy.data.objects.get(guide_name)
+    if src is None or src.type != "CURVES":
+        return {"error": "guide object not found", "guide": guide_name}
+    dg = src.data
+    cs = [len(c.points) for c in dg.curves]
+    npts = len(dg.points)
+    pos = _np.empty(npts * 3, dtype=_np.float32)
+    rad = _np.empty(npts, dtype=_np.float32)
+    dg.points.foreach_get("position", pos)
+    dg.points.foreach_get("radius", rad)
+    pos = pos.reshape(-1, 3).astype(_np.float64)
+    rng = _np.random.default_rng(seed)
+    old = bpy.data.objects.get(name)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    out_pts, sizes = [], []
+    off = 0
+    for ns in cs:
+        P = pos[off:off + ns]
+        rr = rad[off:off + ns].astype(_np.float64)
+        off += ns
+        T = _np.zeros_like(P)
+        T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]
+        T = T / (_np.linalg.norm(T, axis=1, keepdims=True) + 1e-12)
+        N = _np.zeros_like(P); B = _np.zeros_like(P)
+        b = _np.cross(T[0], _np.array([0.0, 0.0, 1.0]) if abs(T[0][2]) < 0.9 else _np.array([1.0, 0.0, 0.0]))
+        b = b / (_np.linalg.norm(b) + 1e-12)
+        for i in range(ns):
+            if i > 0:
+                b = b - T[i] * float(_np.dot(b, T[i]))
+                b = b / (_np.linalg.norm(b) + 1e-12)
+            B[i] = b
+            N[i] = _np.cross(b, T[i])
+        t = _np.linspace(0.0, 1.0, ns)
+        shape = 0.25 + 0.75 * _np.sin(_np.pi * t) ** 0.8
+        K = int(k_per_guide)
+        phi = rng.uniform(0, 2 * _np.pi, size=K)[:, None]
+        sc = rng.uniform(0.15, 1.0, size=K)[:, None]
+        amp = (rr * spread)[None, :] * shape[None, :] * sc
+        ang = phi + (_np.radians(twist_deg) * t)[None, :]
+        disp = (amp * _np.cos(ang))[..., None] * N[None, :, :] + (amp * _np.sin(ang))[..., None] * B[None, :, :]
+        disp += rng.uniform(-0.0006, 0.0006, size=(K, ns, 3))
+        pull = (1.0 - 0.6 * t ** 2)[None, :, None]
+        Pk = P[None, :, :] + disp * pull
+        out_pts.append(Pk.reshape(-1, 3))
+        sizes.extend([ns] * K)
+    allp = _np.concatenate(out_pts).astype(_np.float32)
+    cur = bpy.data.hair_curves.new(name)
+    cur.add_curves(sizes)
+    cur.points.foreach_set("position", allp.reshape(-1))
+    tt = _np.concatenate([_np.linspace(0, 1, s) for s in sizes])
+    cur.points.foreach_set("radius", (radius_root + (radius_tip - radius_root) * tt).astype(_np.float32))
+    cobj = bpy.data.objects.new(name, cur)
+    obj.users_collection[0].objects.link(cobj)
+    cobj.parent = obj
+    mat = None
+    for m0 in bpy.data.materials:
+        if m0.name.startswith("hair_"):
+            mat = m0
+            break
+    if mat is not None:
+        cur.materials.append(mat)
+    for hn in ("cm_clumps", "cm_clumps_guides"):
+        ho = bpy.data.objects.get(hn)
+        if ho is not None:
+            ho.hide_render = True
+            ho.hide_viewport = True
+    return {"object": name, "curves": len(sizes), "points": int(len(allp)),
+            "k_per_guide": int(k_per_guide)}
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
