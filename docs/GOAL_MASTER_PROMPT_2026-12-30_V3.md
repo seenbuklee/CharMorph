@@ -1196,6 +1196,19 @@ penetration 0; coverage 82 above8=0. Kept the waviness change; reverted nothing.
 tendril root band from temple layer az_keep (55..92 -> 70..92) so the tendril is only in base.
 Numbers pass31: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 3480
 (total 31882 curves); six views 768 px 16 spp pass31.
+[PASS-32] D-13: temple layer az_keep narrowed 55..92 -> 70..92 (both signs) so the tendril guide
+(root az ~64) is copied only by the base layer; temple curves drop 3480 -> 2100 (guides
+70->42). Result POSITIVE (profile): left profile sideburn now reads as a reduced ribbon: a
+small residual tuft above the ear plus one isolated S-curved thin tendril on the temple/cheek,
+no longer the heavy slab; vision notes it is still stiffer/heavier than the reference feathery
+wisp and lacks hair-fine quality. Front still shows solid dark slab-like strips at the temple/
+cheek (front-fan temple guides az 72-80 at el ~31 plus base copies); crown seam, high hard
+hairline, spikes unchanged. Back/top unchanged (D-11 two troughs, D-12 spikes, D-14 bare
+behind-ear/nape, D-15 bun). Gates: penetration 0; coverage 82 holes above8=0. Kept the az_keep
+narrowing. Next D-13 step: thin the temple-front fan guides (az 72-80) in base or cut their
+copy band, judged on front + left profile.
+Numbers pass32: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 2100
+(total 30502 curves); six views 768 px 16 spp pass32.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1761,6 +1774,9 @@ terms, apply it first, then report the pass. Never argue the summary back at him
 [ADD-09] 2026-12-30 PASS-31 waviness scaled to min(mean guide radius, 0.006) positive partial:
   left profile slab reduced to ribbon strand; tendril still duplicated in temple layer
   (az_keep 55-92); next remove tendril band from temple layer.
+[ADD-10] 2026-12-30 PASS-32 temple az_keep 70-92 positive partial: left profile has small
+  tuft + one isolated thin S tendril (no heavy slab); front still shows solid dark temple/
+  cheek strips from front-fan temple guides az 72-80; next thin that band.
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in

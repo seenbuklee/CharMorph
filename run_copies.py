@@ -37,7 +37,7 @@ try:
           "%.1fs" % (time.time() - t0), flush=True)
     # Layer 5 — temple bridge: all guides whose root azimuth is in the temple band get a full-length rope layer
     print("temple:", bcall.call("make_hair_copies", k_per_guide=30, name="cm_hair_temple",
-                                seed=71, az_keep=((55.0, 92.0), (-92.0, -55.0)),
+                                seed=71, az_keep=((70.0, 92.0), (-92.0, -70.0)),
                                 radius_root=0.00022, radius_tip=0.00003, spread=0.45,
                                 wave_spine=0.004, wave_cycles=1.4, length_var=0.35,
                                 sub_clumps=4), "%.1fs" % (time.time() - t0), flush=True)
