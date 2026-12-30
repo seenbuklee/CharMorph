@@ -136,3 +136,9 @@ dry look only (pg-040 forbidden); cloth simulation research (AC9) deferred until
 1. Phase 1 step 2 and 3: add profile depth constraints and expression terms to the GNM head fit.
 2. Re-render clay and write the mismatch list against P39 panel 1 and P41 profile.
 3. When Gate H1 passes, run Phase 2 (show in Blender), then Phase 3 transfer test.
+
+### Phase 1 log (2026-12-30)
+- Scripts in gnm-research: tests/test_fitlib.py (5 tests OK), fitlib.py, fit_gnm_head.py (refactored, regression 1.53 px), fit_gnm_head_mv.py; panels 1-6 landmark JSONs extracted (all 478 pts).
+- Multi-view fit (6 panels, shared 253 identity + 383 expression, lam_id 2.0, lam_expr 50.0, bounds 3.0): combined weighted RMS 1.637 px; per view 1.15, 1.65, 2.14, 1.17, 1.77, 1.72 px. Bounds still binding (|c|max 3.0, |e|max 1.0).
+- Gate H1 NOT PASSED: per-view RMS fails on panels 2,3,5,6; vision on front and side clay reads longer/heavier/more masculine (long heavy nose, thin wide lips, heavy jaw/chin, tall cranium, thick neck).
+- Stopped per plan stop condition. Gate file: gnm-research/weights/PHASE1_GATE.md. Options put to owner: profile silhouette constraints, or accept clay, or face-crop/head-height-equalised re-judge.
