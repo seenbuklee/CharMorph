@@ -719,8 +719,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.016, radius_root=0.00
         s = 1.0 if th >= 0 else -1.0
         off = 0.0 if abs(th) < 90.0 else 5.0
         kt = [0.0, 0.18, 0.34, 0.46, 0.58, 0.70, 0.86, 1.0]
-        ka = [-20.0, -6.0, 6.0, 14.0, 4.0, -10.0, -18.0, alT + 6.0]
-        kth = [74.0 + off, 82.0 + off, 88.0 + off, 91.0 + off, 94.0 + off, 100.0 + off, 132.0 + off, 180.0]
+        ka = [8.0, 11.0, 14.0, 16.0, 6.0, -8.0, -18.0, alT + 6.0]
+        kth = [80.0 + off, 84.0 + off, 88.0 + off, 91.0 + off, 94.0 + off, 100.0 + off, 132.0 + off, 180.0]
         pts, rr = [], []
         for i in range(steps):
             t = i / (steps - 1)
