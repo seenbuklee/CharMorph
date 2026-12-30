@@ -758,7 +758,9 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         th = -80.0 + 160.0 * k / max(n_front - 1, 1)
         if abs(th) < 9.0:
             continue  # centre part gap (sheet: straight centre part)
-        p, rr = arc(th, a0_front, 122.0, steps=steps_front)
+        # hairline contour: peak at the centre part, curving down toward the temples, small jitter
+        a0k = a0_front + 6.0 - 16.0 * (abs(th) / 80.0) ** 1.3 + rng.uniform(-1.2, 1.2)
+        p, rr = arc(th, a0k, 122.0, steps=steps_front)
         if p:
             spines.append(finish(p, rr, k))
     for sgn in (1.0, -1.0):
