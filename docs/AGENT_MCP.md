@@ -174,3 +174,15 @@ Bridge on the bpy Python module (30 Dec): the bridge also runs under `bpy` 5.3.1
 (addon enable + `agent_bridge.serve`); no flatpak Blender start needed.
 State saved: `out/fit2/fitted_character_skinhair_v1.blend`, renders
 `final_skin_hair_v1.png`, `final_skin_hair_v2.png`.
+
+Follow-up (30 Dec, "cavewoman" fix): portrait lights softened (key 110->45 W size 1.1 m, fill
+35->20 W, rim 90->40 W, world 0.55->0.45); skin Hue 0.54->0.52, Saturation 1.4->1.3,
+Roughness Multiplier 1.3; `remove_hair()` added so styles can be swapped in one session.
+Hair contact sheet (out/fit2/hair_contact_sheet.png): Back1 = closest to the reference's
+pulled-back style but its choppy fringe reads archaic; Eve = long centre-parted hair,
+modern/ feminine (chosen); Bob centre-parted bob; Combover, SceneHair, SlickedBack rejected.
+Vision says with softer light + Eve the face reads as a contemporary South Asian-coded
+avatar, but eyes stay washed out (iris still pale despite dark Primary/Secondary iris
+colours and Iris Color Blend 1.0 - unresolved in the shader), skin stays waxy, and
+face/neck/shoulders read as different surfaces (lighting/texture continuity). Saved
+out/fit2/fitted_character_skinhair_v3.blend; renders soft_light_back1.png, soft_light_eve.png.

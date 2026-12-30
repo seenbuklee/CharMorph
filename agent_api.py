@@ -445,6 +445,19 @@ def reload_library():
             "hair_colors": sorted(charlib.library.hair_colors.keys())}
 
 
+def remove_hair():
+    """Remove the active character's CharMorph hair curve objects (before a style swap)."""
+    obj = _obj()
+    removed = []
+    for o in list(bpy.data.objects):
+        if o is obj:
+            continue
+        if o.get("charmorph_hairstyle") is not None or o.name.startswith(obj.name + "_hair_"):
+            removed.append(o.name)
+            bpy.data.objects.remove(o, do_unlink=True)
+    return {"removed": removed}
+
+
 def set_hair(style, color=None):
     """Create/assign a hairstyle on the active character (curve or particle, per the pack)."""
     c = _char()
@@ -760,17 +773,17 @@ def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
         lo.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         return lo
 
-    light("cm_key", (-0.75, -1.15, 0.45), 110.0, 0.8, (1.0, 0.95, 0.90))
-    light("cm_fill", (1.05, -0.95, 0.10), 35.0, 1.2, (0.86, 0.92, 1.0))
-    light("cm_rim", (0.45, 1.05, 0.55), 90.0, 0.5, (1.0, 0.98, 0.94))
+    light("cm_key", (-0.90, -1.30, 0.45), 45.0, 1.10, (1.0, 0.96, 0.92))
+    light("cm_fill", (1.05, -1.00, 0.08), 20.0, 1.40, (0.90, 0.94, 1.0))
+    light("cm_rim", (0.50, 1.10, 0.60), 40.0, 0.60, (1.0, 0.97, 0.93))
 
     w = bpy.data.worlds.get("cm_studio_world")
     if w is None:
         w = bpy.data.worlds.new("cm_studio_world")
         w.use_nodes = True
         bg = w.node_tree.nodes.get("Background")
-        bg.inputs[0].default_value = (0.35, 0.35, 0.35, 1.0)
-        bg.inputs[1].default_value = 0.55
+        bg.inputs[0].default_value = (0.38, 0.38, 0.38, 1.0)
+        bg.inputs[1].default_value = 0.45
     scn.world = w
 
     scn.render.engine = "CYCLES"
