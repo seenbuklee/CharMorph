@@ -766,8 +766,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 spines.append(finish(p, rr, j))
     # crown meridians: fill the wedge between the front fan (|az|<=80) and the side ear arcs
     for sgn in (1.0, -1.0):
-        for j, thc in enumerate((84.0, 92.0, 100.0, 108.0)):
-            for a0c in (40.0, 62.0):
+        for j, thc in enumerate((84.0, 92.0, 100.0, 108.0, 116.0)):
+            for a0c in (18.0, 34.0, 50.0, 66.0):
                 p, rr = arc(sgn * thc, a0c, 122.0, steps=max(steps_front // 2, 8))
                 if p:
                     spines.append(finish(p, rr, j))
