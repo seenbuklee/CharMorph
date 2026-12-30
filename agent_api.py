@@ -703,7 +703,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 u = t / 0.30
                 ang = a0 + (86.0 - a0) * (u * u)
                 th_i = theta
-                lift = 0.014 * lf * float(_np.sin(_np.pi * u)) * min(1.0, u * 2.0)
+                lift = 0.020 * lf * (float(_np.sin(_np.pi * u)) ** 0.7)
             else:
                 v = (t - 0.30) / 0.70
                 sv = v * v * (3.0 - 2.0 * v)
@@ -793,10 +793,10 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
-    # low-band fillers: ear-top level in front of the ear (az 74-78) and behind it (az 112-124), measured bare
+    # low-band fillers: behind the ear only. No roots at ear or sideburn level in front of the ear:
+    # those vertical strands rooted at el 0.5-2 were the temple curtain over the ear root.
     for sgn in (1.0, -1.0):
-        for j, (thb, e0b) in enumerate(((74.0, 2.0), (78.0, 1.0), (80.0, 0.5), (82.0, 0.5), (84.0, 0.5),
-                                        (86.0, 1.0), (112.0, 0.5), (118.0, 0.5), (124.0, 0.5))):
+        for j, (thb, e0b) in enumerate(((112.0, 2.0), (118.0, 2.0), (124.0, 2.0))):
             p, rr = arc(sgn * thb, e0b, 122.0, steps=steps_front)
             if p:
                 spines.append(finish(p, rr, j))
