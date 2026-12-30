@@ -809,12 +809,15 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             if p:
                 spines.append(finish(p, rr, j))
     # back hemisphere: rear hairline roots sweeping up over the occiput to T
-    _back = [100.0 + 80.0 * j / 32.0 for j in range(33)]
-    _back += [-x for x in _back[:-1]]
-    for k, th in enumerate(_back):
-        p, rr = arc(th, 4.0, 112.0, steps=steps_front)
-        if p:
-            spines.append(finish(p, rr, k))
+    # back hemisphere: rows of roots from nape hairline up the occiput so the great-circle comb
+    # covers the whole back of the skull down to the bun (was a bare upper-back gap with one row)
+    for el0 in (4.0, 18.0, 32.0, 46.0, 60.0):
+        _row = [112.0 + 68.0 * j / 14.0 for j in range(15)]
+        _row = _row + [-x for x in _row[:-1]]
+        for k, th in enumerate(_row):
+            p, rr = arc(th, el0, 112.0, steps=steps_front)
+            if p:
+                spines.append(finish(p, rr, k))
     # face-frame S-tendril each side: temple root, falls in front of the ear along the cheek in an S
     for sgn in (1.0, -1.0):
         p_t, rr_t = [], []
