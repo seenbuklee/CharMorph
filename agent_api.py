@@ -1750,6 +1750,17 @@ def skin_audit():
     return out
 
 
+def hide_objects(prefixes=("cm_hair", "cm_children", "cm_clumps"), hide=True):
+    """Hide/show all objects whose name starts with any given prefix (hair layer isolation test)."""
+    changed = []
+    for o in bpy.data.objects:
+        if any(o.name.startswith(p) for p in prefixes):
+            o.hide_render = hide
+            o.hide_viewport = hide
+            changed.append(o.name)
+    return {"count": len(changed), "objects": changed}
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
