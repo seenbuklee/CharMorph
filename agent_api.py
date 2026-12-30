@@ -1521,6 +1521,78 @@ def hair_debug_guides(path=None, size=0.20, res=1024, samples=12):
                            engine="CYCLES", yaw_deg=90.0)
 
 
+def hair_areal_coverage(target="cm_children_py", az_range=(70.0, 130.0), el_range=(-5.0, 40.0),
+                        step=1.0, tol=0.004):
+    """Areal coverage: sample skin points on a (az, el) grid, measure the distance from each to the
+    nearest child-curve point (voxel-hashed), and report % of skin points with a child within tol,
+    per 5-degree azimuth bin — a number that agrees with what the render shows."""
+    import numpy as _np
+    obj = _obj()
+    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    co = _np.empty(len(me.vertices) * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    ev.to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    top = co[co[:, 2] > zmax - 0.05]
+    C = _np.array([float(top[:, 0].mean()), float(top[:, 1].mean()), zmax - 0.095])
+    g = bpy.data.objects.get(target)
+    if g is None or g.type != "CURVES":
+        return {"error": "target curves not found: " + str(target)}
+    n = len(g.data.points)
+    pos = _np.empty(n * 3, dtype=_np.float32)
+    g.data.points.foreach_get("position", pos)
+    pos = pos.reshape(-1, 3).astype(_np.float64)
+    cell = float(tol)
+    kp = _np.floor(pos / cell).astype(_np.int64)
+    zmin = kp.min(0); zspan = kp.max(0) - zmin + 1
+    kid = ((kp[:, 0] - zmin[0]) * zspan[1] + (kp[:, 1] - zmin[1])) * zspan[2] + (kp[:, 2] - zmin[2])
+    order = _np.argsort(kid)
+    ks = kid[order]; ps = pos[order]
+    azs = _np.arange(az_range[0], az_range[1], step)
+    els = _np.arange(el_range[0], el_range[1], step)
+    bins = {}
+    total = 0; hit_n = 0
+    for el in els:
+        e = _np.radians(el)
+        for az in azs:
+            a = _np.radians(az)
+            d = _np.array([_np.sin(a) * _np.cos(e), -_np.cos(a) * _np.cos(e), _np.sin(e)])
+            hit, loc, _nn, _ii = obj.ray_cast(tuple(C + d * 0.30), tuple(-d))
+            if not hit:
+                continue
+            p = _np.array(loc)
+            k = _np.floor(p / cell).astype(_np.int64)
+            ok = False
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        q = k + _np.array([dx, dy, dz])
+                        nid = ((q[0] - zmin[0]) * zspan[1] + (q[1] - zmin[1])) * zspan[2] + (q[2] - zmin[2])
+                        l = int(_np.searchsorted(ks, nid, side="left"))
+                        r = int(_np.searchsorted(ks, nid, side="right"))
+                        if r > l:
+                            dd = _np.linalg.norm(ps[l:r] - p, axis=1)
+                            if float(dd.min()) <= cell:
+                                ok = True
+                                break
+                    if ok:
+                        break
+                if ok:
+                    break
+            total += 1
+            b = int(_np.floor(az / 5.0) * 5.0)
+            bb = bins.setdefault(b, [0, 0])
+            bb[1] += 1
+            if ok:
+                hit_n += 1
+                bb[0] += 1
+    out = {"skin_points": total, "covered": hit_n, "covered_pct": round(100.0 * hit_n / max(total, 1), 1),
+           "by_az_bin": {str(k): round(100.0 * v[0] / max(v[1], 1), 1) for k, v in sorted(bins.items())}}
+    return out
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
