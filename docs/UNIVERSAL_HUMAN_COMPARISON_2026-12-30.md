@@ -137,3 +137,27 @@ around 0.35-0.45 times existing cavity map; SSS mask from Geometry Nodes curvatu
 attribute instead of image; tension-map GN group for dynamic wrinkle bump (no maps).
 Honest limit: sculpted anatomical pore flow and per-expression stretched pore maps cannot be
 matched exactly procedurally; if needed later, bake our own procedural stack to 4K maps.
+
+## 7. GNM Head and photohuman (30 Dec)
+
+GNM Head (google.github.io/GNM/head, arXiv 2607.23687): a generative anthropometric head
+model: 17,821-vertex topology including skin, eyeballs, upper/lower teeth, tongue; disentangled
+linear bases: identity 253 (170 head/skin + 80 teeth + 3 eyeballs), expression 383 (100 left
+eye region + 100 right + 150 lower face + 32 tongue + 1 pupil dilation); LBS with neck/head/
+two eyes. It is a shape + articulation prior, not an appearance model (no albedo).
+photohuman (github.com/super3/photohuman, MIT): uses GNM head+body as base; GLR 729 dense
+landmarks fit identity/expression/pose/lens; skin albedo (2048) + relief map + folds derived
+from the photo with the fitted lighting removed; skin tone solved over 61 albedo values using
+camera, lip redness, eye-white and shine clues; brows measured from photo and painted into
+albedo; "rest face" concept: keep a mild friendly mouth (what people recognise), undo
+squint/frown/laugh; hair worn detector (tied tail/bun/pulled back or loose); eyes with
+refracting cornea; hair strand by strand; 52 ARKit face shapes, blinking/breathing/looking
+around animation.
+
+Our "ghost" diagnosis from ref vs render comparison (look_render3): fit-v2 controls include
+Eyes_UpperLidOpenness 0.41, Eyes_LowerLidOpenness 0.36, Eyes_Size 0.20,
+Eyes_Assymetry_Right 0.6 -> wide startled lid opening with exposed sclera (the fitter opened
+lids and enlarged eyes to match 468 landmarks); iris pale; brows faint; no lash line; mouth
+neutral->deadpan; lips desaturated; hair loose instead of tied; no bindi/earrings.
+Fix candidates: reset lid openness/eye size/asymmetry to neutral; add mild smile (FACS);
+dark brows/lash line; warm lips; then hair tied back.
