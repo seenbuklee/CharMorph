@@ -458,6 +458,35 @@ def remove_hair():
     return {"removed": removed}
 
 
+def apply_look(look):
+    """Apply a whole character look dict in one call (see looks/*.json).
+
+    Keys: char, preset, controls (L2 dict), scale (float), skin (material dict),
+    hair {"style":.., "color":..}.  Missing keys are left untouched.
+    """
+    if not isinstance(look, dict) or not look:
+        raise AgentError("look must be a non-empty dict")
+    out = {}
+    if look.get("char") or look.get("preset"):
+        r = new_character(char=look.get("char", "Vitruvian"), preset=look.get("preset"), morphs=True)
+        out["character"] = look.get("char", "Vitruvian")
+    if look.get("controls"):
+        r = set_controls(values={k: float(v) for k, v in look["controls"].items()})
+        out["controls"] = len(look["controls"])
+    if look.get("scale"):
+        r = set_scale(s=float(look["scale"]))
+        out["height_cm"] = r.get("height_cm")
+    if look.get("skin"):
+        r = set_skin(values=look["skin"])
+        out["skin"] = len(look["skin"])
+    hair = look.get("hair")
+    if hair:
+        remove_hair()
+        r = set_hair(style=hair["style"], color=hair.get("color"))
+        out["hair"] = hair["style"]
+    return out
+
+
 def set_hair(style, color=None):
     """Create/assign a hairstyle on the active character (curve or particle, per the pack)."""
     c = _char()
@@ -773,8 +802,8 @@ def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
         lo.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         return lo
 
-    light("cm_key", (-0.90, -1.30, 0.45), 45.0, 1.10, (1.0, 0.96, 0.92))
-    light("cm_fill", (1.05, -1.00, 0.08), 20.0, 1.40, (0.90, 0.94, 1.0))
+    light("cm_key", (-1.45, -0.95, 0.20), 46.0, 0.90, (1.0, 0.96, 0.92))
+    light("cm_fill", (1.15, -0.85, 0.00), 22.0, 1.40, (0.90, 0.94, 1.0))
     light("cm_rim", (0.50, 1.10, 0.60), 40.0, 0.60, (1.0, 0.97, 0.93))
 
     w = bpy.data.worlds.get("cm_studio_world")

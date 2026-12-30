@@ -202,3 +202,22 @@ Vision verdict at MF 0.70: "medium warm tan, plausibly South Asian/Bengali". Sti
 shoulders render paler than the face, eyes still read pale grey-green, skin plastic.
 Saved out/fit2/fitted_character_skinhair_v4.blend, bengali_candidate_v2.png,
 skin_ref_compare2.png (REF + MF sweep).
+
+Looks as configuration (30 Dec): `agent_api.apply_look(look)` applies a whole look dict in one
+call (char, preset, controls, scale, skin, hair). `looks/bengali_woman.json` holds the current
+South Asian look (body fit + face V2 controls + scale 0.9284 + skin settings + hair). One
+config file, applied through the bridge; no per-iteration .blend copies.
+Lighting round (30 Dec): key moved off-axis (-1.45,-0.95,+0.20) 46 W 0.9 m, fill (1.15,-0.85,0)
+22 W, rim unchanged -> vision: shoulder/face pale mismatch "largely gone" and the cornea
+glare became a small off-centre catchlight instead of a white veil. Iris color path proven
+(red test) and set to very dark brown (0.005/0.002/0.001 primary, 0.02/0.009/0.004
+secondary, Iris Color Blend 1.0) - eyes read darker than before but still light hazel at
+600 px; unresolved fully.
+Research (web, 30 Dec): MetaHuman realism comes from scan-derived 4K/8K albedo+normal+
+roughness, meso/micro pore+wrinkle normal maps, measured SSS profile with masks (ears,
+eyelids), vellus hair/peach fuzz, strand grooms (brows, lashes) with noise, and an eye with
+cornea refraction/tear meniscus/iris parallax. Chris Jones (Blender, cjonesblog) works by
+hand: 8K bump/displacement, pore textures baked from sculpts, high-frequency procedural
+bumps, separate painted melanin layer with alpha, B&W SSS mask to curtail depth at eyelids/
+nose/ears, "keep the bumps crisp". CharMorph Vitruvian has 4K colour UDIMs only, no pore
+normal, no SSS mask, no vellus hair, simple eyes. Next: tie-back hair via GN curves.
