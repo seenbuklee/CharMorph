@@ -1159,6 +1159,20 @@ back, sub_clumps 1, spread high, wave 0) to fill the grooves/part strip without 
 underlying guide layout.
 Numbers pass28: 342 guides, 15572 points; base 21546, outer 6840, fuzz 1358, temple 3180
 (total 32924 curves); six views 768 px 16 spp pass28.
+[PASS-29] D-11 crown-cover test: new layer cm_hair_crown in run_copies (az_keep ((-30,30),),
+k 24, seed 97, sub_clumps 1, spread 0.9, wave 0, length_var 0, radius 0.00014->0.00003,
+576 curves) added on pass 24 state (swirl 24/-14, outer wave 0). Result NEGATIVE: top still
+two long pale troughs flanking the central crossed locks (one irregular interrupted central
+part zone); front crown gained an added row of short spiky/looped tufts from the cover layer;
+sides tight flat slabs with sideburn strips; left/back unchanged (helmet crown, S sideburn
+slab, oversized bun, exposed orange ears/behind-ear, nape single stray). Gates: penetration 0;
+coverage 82 holes above8=0. Reverted crown layer. D-11 PARKED after six negative passes
+(PASS-24..29) and two closed families (rope count; swirl/guide count; crown cover): it needs
+a different vertex topology plan, not more scalars. Per [V3-24.2] log family under L and move
+to the next open annotated defect D-13 (sideburn slab/temple slab), returning to D-11 with a
+redesigned vertex strategy.
+Numbers pass29: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1344, temple 3480,
+crown 576 (total 32458 curves); six views 768 px 16 spp pass29.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1715,6 +1729,10 @@ terms, apply it first, then report the pass. Never argue the summary back at him
 [ADD-06] 2026-12-30 PASS-28 swirl-off dense straight fan negative (4 fore-aft top troughs, no
   part, spike fan); reverted to pass 24 state (swirl 24/-14, n_front 40, outer wave 0);
   pass28 evidence saved; next family: dedicated crown cover layer over |az|<30.
+[ADD-07] 2026-12-30 PASS-29 crown cover layer (576 single-rope thin strands, az_keep |az|<30)
+  negative: top two troughs unchanged, front crown gains loop/spiky tufts; reverted. D-11
+  parked after 6 negative passes (24-29) with families: rope count, swirl/guide count,
+  crown cover; evidence pass29 saved; next pass starts D-13 (sideburn slab/temple slab).
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
