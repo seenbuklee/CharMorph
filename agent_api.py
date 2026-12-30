@@ -1289,7 +1289,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
 def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
                      guide_name="cm_clumps_guides", radius_root=0.00015, radius_tip=0.00005,
                      spread=1.6, twist_deg=60.0, root_hug=0.0, wave_spine=0.0, wave_cycles=1.6,
-                     keep_every=1):
+                     keep_every=1, length_var=0.0):
     """Guide-copy children (Houdini Copy-to-Points analogue): K copies of each guide spine with
     carried frame offsets, per-copy phi/scale, twist ramp and tip pull to the guide."""
     import numpy as _np
@@ -1354,6 +1354,10 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
         rel = P - Cest
         ru = rel / (_np.linalg.norm(rel, axis=1, keepdims=True) + 1e-12)
         Pk = Pk - hug[:, None, None] * ru[None, :, :] * ((rr * 0.9)[None, :] * shape[None, :])[:, :, None]
+        if length_var > 0:
+            L = 1.0 - rng.uniform(0.0, length_var, size=(K, 1, 1))
+            root = Pk[:, :1, :]
+            Pk = root + (Pk - root) * L
         out_pts.append(Pk.reshape(-1, 3))
         sizes.extend([ns] * K)
     allp = _np.concatenate(out_pts).astype(_np.float32)
@@ -1650,6 +1654,51 @@ def hair_white_test(path=None, size=0.20, res=1024, samples=16):
                 if pm is not None:
                     o.data.materials.append(pm)
     return r
+
+
+def hair_pbr_material(targets=("cm_children_py",), name="cm_hair_pbr", melanin=0.82,
+                      redness=0.22, roughness=0.32, radial=0.55, coat=0.15, rand_c=0.18,
+                      rand_r=0.2, ior=1.55, aspect=0.85, model="HUANG"):
+    """Principled Hair BSDF (Cycles manual): melanin parametrization, roughness along the strand,
+    radial roughness across it, coat, per-strand random colour and roughness."""
+    m = bpy.data.materials.get(name)
+    h = None
+    if m is None:
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        h = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
+        nt.links.new(h.outputs[0], out.inputs["Surface"])
+    else:
+        for n in m.node_tree.nodes:
+            if n.bl_idname == "ShaderNodeBsdfHairPrincipled":
+                h = n
+    if h is not None:
+        for attr, val in (("model", model), ("parametrization", "MELANIN")):
+            try:
+                setattr(h, attr, val)
+            except Exception:
+                pass
+        vals = {"Melanin": melanin, "Melanin Redness": redness, "Roughness": roughness,
+                "Radial Roughness": radial, "Coat": coat, "Random Color": rand_c,
+                "Random Roughness": rand_r, "IOR": ior, "Aspect Ratio": aspect}
+        for k, v in vals.items():
+            if k in h.inputs:
+                try:
+                    h.inputs[k].default_value = v
+                except Exception:
+                    pass
+    done = []
+    for nm in targets:
+        o = bpy.data.objects.get(nm)
+        if o is not None and o.type == "CURVES":
+            o.data.materials.clear()
+            o.data.materials.append(m)
+            done.append(nm)
+    return {"material": m.name, "assigned": done}
 
 
 def wear_asset(name, fit=True):
