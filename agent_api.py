@@ -564,8 +564,221 @@ def _hair_asset_groups(names):
     return [bpy.data.node_groups.get(n) for n in names]
 
 
-def make_guide_hair(n_guides=48, density=15000.0, radius=0.0005, tail=0.13, clump=0.4,
-                    name="cm_guides"):
+def hair_roots_from(style="Back1"):
+    """Root positions (char local space) of a fitted CharMorph curve hairstyle object."""
+    import numpy as _np
+    from mathutils import Vector
+    obj = _obj()
+    target = None
+    for ch in obj.children:
+        if ch.type == "CURVES" and ch.name.endswith("_hair_" + style):
+            target = ch
+            break
+    if target is None:
+        raise AgentError("no curve hair object for style %r (call set_hair first)" % style)
+    d = target.data
+    mw_inv = obj.matrix_world.inverted()
+    hmw = target.matrix_world
+    out = []
+    for c in d.curves:
+        p = d.points[c.first_point_index].position
+        q = mw_inv @ (hmw @ Vector(p))
+        out.append([float(q.x), float(q.y), float(q.z)])
+    return out
+
+
+def hair_mod_info():
+    """List child curve objects with their GN modifier groups and exposed input keys."""
+    obj = _obj()
+    out = {}
+    for ch in obj.children:
+        if ch.type != "CURVES":
+            continue
+        mods = []
+        for m in ch.modifiers:
+            ng = getattr(m, "node_group", None)
+            keys = [k for k in m.keys() if k not in ("_RNA_UI",)] if m.type == "NODES" else []
+            mods.append({"name": m.name, "group": ng.name if ng else None, "inputs": keys[:10]})
+        out[ch.name] = mods
+    return out
+
+
+def make_hair_blockout(n_front=9, radius_root=0.012, radius_mid=0.028, radius_tie=0.018,
+                       voxel=0.004, name="cm_blockout", tail_len=0.16):
+    """Blockout stage: thick swept-back block curves (variable radius) fused to one SDF-like mesh.
+
+    Curves: front hairline arc -> crown -> occiput tie + hanging tail tube + temple sweeps.
+    Points follow the evaluated scalp surface by ray casting from a head centre, offset by
+    radius so the tube sits ON the scalp (clearance measured against the skin).
+    Fused: Curve to Mesh (round profile, caps) -> voxel Remesh.
+    """
+    import numpy as _np
+    from mathutils import Vector
+
+    obj = _obj()
+    old = bpy.data.objects.get(name + "_mesh")
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    oldc = bpy.data.objects.get(name + "_curves")
+    if oldc:
+        bpy.data.objects.remove(oldc, do_unlink=True)
+    oldg = bpy.data.objects.get("cm_guides")
+    if oldg:
+        bpy.data.objects.remove(oldg, do_unlink=True)
+
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    nv = len(me.vertices)
+    co = _np.empty(nv * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    ev.to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    top = co[co[:, 2] > zmax - 0.05]
+    cx = float(top[:, 0].mean())
+    cy = float(top[:, 1].mean())
+    C = Vector((cx, cy, zmax - 0.095))
+
+    def ray_len(d):
+        d = Vector(d).normalized()
+        res, loc, nrm, idx = obj.ray_cast(C, d)
+        if not res:
+            return None, None
+        return (Vector(loc) - C).length, Vector(loc)
+
+    # tie point behind the head
+    r_back, back_loc = ray_len((0.0, 1.0, -0.05))
+    T = _np.array([cx, back_loc.y + 0.016, zmax - 0.150])
+
+    def sph(theta_deg, alpha_deg):
+        th = _np.radians(theta_deg)
+        al = _np.radians(alpha_deg)
+        return _np.array([_np.sin(th) * _np.cos(al), -_np.cos(th) * _np.cos(al), _np.sin(al)])
+
+    def arc(theta, a0, a1, steps=9):
+        pts, rads = [], []
+        for i in range(steps):
+            t = i / (steps - 1)
+            d = sph(theta, a0 + (a1 - a0) * t)
+            r, loc = ray_len(d)
+            if r is None:
+                continue
+            rad = radius_root + (radius_mid - radius_root) * _np.sin(_np.pi * min(t * 1.2, 1.0)) \
+                if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
+            off = r + rad * 0.85
+            pts.append(_np.array([cx, cy, C.z]) + d * off)
+            rads.append(rad)
+        return pts, rads
+
+    curves, radii = [], []
+    # front-to-back sweeps over the crown: start above the forehead hairline, end toward occiput
+    for k in range(n_front):
+        th = -68.0 + 136.0 * k / max(n_front - 1, 1)
+        p, rr = arc(th, 34.0, 120.0, steps=9)
+        # append toward the tie and tail
+        if p:
+            p.append(T.copy()); rr.append(radius_tie)
+            for j in (1, 2, 3):
+                p.append(T + _np.array([0.0, 0.010 * j, -tail_len * j / 3.0])); rr.append(radius_tie * (1 - 0.25 * j / 3.0))
+            curves.append(p); radii.append(rr)
+    # temple sweeps
+    for th in (-84.0, 84.0):
+        p, rr = arc(th, 8.0, 110.0, steps=8)
+        if p:
+            p.append(T.copy()); rr.append(radius_tie)
+            for j in (1, 2, 3):
+                p.append(T + _np.array([0.0, 0.010 * j, -tail_len * j / 3.0])); rr.append(radius_tie)
+            curves.append(p); radii.append(rr)
+
+    # clearance check and push out if a centre is below the skin
+    min_clear = 1.0
+    for p, rr in zip(curves, radii):
+        for i, pt in enumerate(p):
+            res, loc, nrm, idx = obj.closest_point_on_mesh(Vector(pt))
+            if res:
+                d = (Vector(pt) - loc).length
+                clr = d - rr[i]
+                if clr < min_clear:
+                    min_clear = clr
+                if d < rr[i] + 0.002:
+                    outdir = (Vector(pt) - loc)
+                    outdir = outdir.normalized() if outdir.length > 1e-6 else Vector(nrm)
+                    p[i] = _np.array(Vector(loc) + outdir * (rr[i] + 0.003))
+    # enforce equal point counts (pad with last)
+    m = max(len(p) for p in curves)
+    for p, rr in zip(curves, radii):
+        while len(p) < m:
+            p.append(p[-1].copy()); rr.append(rr[-1])
+
+    cur = bpy.data.hair_curves.new(name + "_curves")
+    cur.add_curves([len(p) for p in curves])
+    cur.points.foreach_set("position", _np.array(curves, dtype=_np.float32).reshape(-1))
+    cur.points.foreach_set("radius", _np.array(radii, dtype=_np.float32).reshape(-1))
+    cobj = bpy.data.objects.new(name + "_curves", cur)
+    obj.users_collection[0].objects.link(cobj)
+    cobj.parent = obj
+
+    # swept round tubes as a plain mesh (numpy) — fused later by voxel remesh
+    def frame(t):
+        t = t / (float(_np.linalg.norm(t)) + 1e-12)
+        up = _np.array([0.0, 0.0, 1.0]) if abs(t[2]) < 0.9 else _np.array([1.0, 0.0, 0.0])
+        b = _np.cross(t, up); b /= (float(_np.linalg.norm(b)) + 1e-12)
+        n = _np.cross(b, t)
+        return n, b
+
+    seg = 8
+    tverts, tfaces = [], []
+    for pts, rr in zip(curves, radii):
+        base = len(tverts)
+        npt = len(pts)
+        for i in range(npt):
+            a = _np.array(pts[max(i - 1, 0)], dtype=_np.float64)
+            b = _np.array(pts[min(i + 1, npt - 1)], dtype=_np.float64)
+            t = b - a
+            if float(_np.linalg.norm(t)) < 1e-9:
+                t = _np.array([0.0, 1.0, 0.0]) if i + 1 < npt else _np.array([0.0, 0.0, -1.0])
+            n, bv = frame(t)
+            p = _np.array(pts[i], dtype=_np.float64)
+            for k in range(seg):
+                ang = 2 * _np.pi * k / seg
+                tverts.append(p + float(rr[i]) * (_np.cos(ang) * n + _np.sin(ang) * bv))
+        for i in range(npt - 1):
+            for k in range(seg):
+                k2 = (k + 1) % seg
+                tfaces.append((base + i * seg + k, base + i * seg + k2,
+                               base + (i + 1) * seg + k2, base + (i + 1) * seg + k))
+        tfaces.append(tuple(base + k for k in range(seg)))
+        tfaces.append(tuple(base + (npt - 1) * seg + k for k in reversed(range(seg))))
+    tm = bpy.data.meshes.new(name + "_tubes")
+    tm.from_pydata([tuple(v) for v in tverts], [], tfaces)
+    tm.update()
+    mobj = bpy.data.objects.new(name + "_mesh", tm)
+    obj.users_collection[0].objects.link(mobj)
+    mobj.parent = obj
+    mat = None
+    for m0 in bpy.data.materials:
+        if m0.name.startswith("hair_"):
+            mat = m0
+            break
+    if mat:
+        mobj.data.materials.append(mat)
+    rm = mobj.modifiers.new("SDF_fuse", "REMESH")
+    rm.mode = "VOXEL"
+    rm.voxel_size = float(voxel)
+    rm.use_smooth_shade = True
+    dg = bpy.context.evaluated_depsgraph_get()
+    evm = mobj.evaluated_get(dg)
+    mm = evm.to_mesh()
+    faces = len(mm.polygons)
+    verts = len(mm.vertices)
+    evm.to_mesh_clear()
+    return {"curves": len(curves), "points": m, "min_clearance_mm": round(min_clear * 1000, 1),
+            "voxel_mesh_verts": verts, "voxel_mesh_faces": faces, "tie": [round(float(v), 3) for v in T]}
+
+
+def make_guide_hair(n_guides=48, density=30000.0, radius=0.00012, tail=0.13, clump=0.4,
+                    name="cm_guides", roots=None):
     """Curve hairstyle from ~n_guides authored guide curves swept to a low back tie + tail.
 
     Geometry Nodes stack (Blender's bundled hair assets): Set Attachment Surface ->
@@ -592,45 +805,48 @@ def make_guide_hair(n_guides=48, density=15000.0, radius=0.0005, tail=0.13, clum
     top = co[co[:, 2] > zmax - 0.05]
     cx = float(top[:, 0].mean())
     cy = float(top[:, 1].mean())
-    m = (co[:, 2] > zmax - 0.185) & (_np.abs(co[:, 0] - cx) < 0.105) & (_np.abs(co[:, 1] - cy) < 0.13)
-    m &= (no[:, 2] > 0.05) & ((co[:, 1] > cy - 0.02) | (co[:, 2] > zmax - 0.115))
-    cand = co[m]
-    if len(cand) < n_guides:
-        raise AgentError("not enough scalp vertices: %d" % len(cand))
-    th = _np.arctan2(cand[:, 0] - cx, cand[:, 1] - cy)
-    order = _np.argsort(th)
-    pick = [cand[order[int((i + 0.5) * len(order) / n_guides)]] for i in range(n_guides)]
+    back = co[(co[:, 2] > zmax - 0.21) & (co[:, 2] < zmax - 0.09)
+              & (_np.abs(co[:, 0] - cx) < 0.085)]
+    ty = (float(back[:, 1].max()) if len(back) else cy + 0.10) + 0.012
+    T = _np.array([cx, ty, zmax - 0.150])
 
-    cand_n = no[m]
-    order_e = _np.argsort(th)
-    pick = [(cand[order_e[int((i + 0.5) * len(order_e) / n_guides)]],
-             cand_n[order_e[int((i + 0.5) * len(order_e) / n_guides)]]) for i in range(n_guides)]
+    if roots:
+        root_pts = _np.array(roots, dtype=_np.float64)
+        picks = [root_pts[int((i + 0.5) * len(root_pts) / n_guides)] for i in range(n_guides)]
+    else:
+        m = (co[:, 2] > zmax - 0.185) & (_np.abs(co[:, 0] - cx) < 0.105) & (_np.abs(co[:, 1] - cy) < 0.13)
+        m &= (no[:, 2] > 0.05) & ((co[:, 1] > cy - 0.02) | (co[:, 2] > zmax - 0.115))
+        cand = co[m]
+        if len(cand) < n_guides:
+            raise AgentError("not enough scalp vertices: %d" % len(cand))
+        th = _np.arctan2(cand[:, 0] - cx, cand[:, 1] - cy)
+        order = _np.argsort(th)
+        picks = [cand[order[int((i + 0.5) * len(order) / n_guides)]] for i in range(n_guides)]
 
-    def flow_path(r0, n0):
+    def flow_path(r0):
         from mathutils import Vector
-        p = Vector(_np.array(r0, dtype=_np.float64) + _np.array(n0) * 0.002)
-        pts = [_np.array(p)]
-        for _ in range(12):
+        p = Vector([float(v) for v in r0])
+        pts = [_np.array(p, dtype=_np.float64)]
+        for _ in range(14):
             res, loc, nrm, idx = obj.closest_point_on_mesh(p)
-            n = _np.array(nrm, dtype=_np.float64)
-            d = _np.array([0.0, 1.0, 0.0]) - n * float(_np.dot(_np.array([0.0, 1.0, 0.0]), n))
-            ln = float(_np.linalg.norm(d))
-            if ln < 1e-5:
+            nv = Vector(nrm).normalized()
+            p = Vector(loc) + nv * 0.0025
+            to = Vector(T.tolist()) - p
+            if to.length < 0.018:
                 break
-            p = Vector(_np.array(loc, dtype=_np.float64) + (d / ln) * 0.011)
-            pts.append(_np.array(p))
-        res, loc, nrm, idx = obj.closest_point_on_mesh(p)
-        last = _np.array(loc, dtype=_np.float64) + _np.array(nrm) * 0.003
-        pts[-1] = last
+            d = to - nv * to.dot(nv)
+            if d.length < 1e-6:
+                break
+            p = p + d.normalized() * 0.012
+            pts.append(_np.array(p, dtype=_np.float64))
         for k in (0.33, 0.66, 1.0):
-            pts.append(last + _np.array([0.0, 0.012 * k, -tail * k]))
-        target = 17
+            pts.append(T + _np.array([0.0, 0.010 * k, -tail * k]))
+        target = 18
         while len(pts) < target:
             pts.append(pts[-1].copy())
         return pts[:target]
 
-    paths = [flow_path(r0, n0) for r0, n0 in pick]
-    T = paths[0][-1]
+    paths = [flow_path(r0) for r0 in picks]
 
     old = bpy.data.objects.get(name)
     if old:
