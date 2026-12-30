@@ -1338,6 +1338,60 @@ def make_hair_copies(k_per_guide=600, seed=11, name="cm_children_py",
             "k_per_guide": int(k_per_guide)}
 
 
+def hair_coverage_probe(guide_name="cm_clumps_guides", bin_deg=5.0,
+                        az_range=(40.0, 150.0), el_range=(-10.0, 60.0), max_gap=0.008):
+    """Numeric coverage probe: for each 5x5 deg cell on the head sphere, is there a guide point
+    within max_gap of the skin along that direction? Prints/returns uncovered cells."""
+    import numpy as _np
+    obj = _obj()
+    src = bpy.data.objects.get(guide_name)
+    if src is None or src.type != "CURVES":
+        return {"error": "guide object not found"}
+    dg = src.data
+    n = len(dg.points)
+    pos = _np.empty(n * 3, dtype=_np.float32)
+    dg.points.foreach_get("position", pos)
+    pos = pos.reshape(-1, 3).astype(_np.float64)
+    me = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    co = _np.empty(len(me.vertices) * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    top = co[co[:, 2] > zmax - 0.05]
+    cx, cy = float(top[:, 0].mean()), float(top[:, 1].mean())
+    Cz = zmax - 0.095
+    C = _np.array([cx, cy, Cz])
+    # guide points -> (az, el, dist above surface along ray)
+    rel = pos - C
+    r = _np.linalg.norm(rel, axis=1) + 1e-12
+    az = _np.degrees(_np.arctan2(rel[:, 0], -rel[:, 1]))
+    el = _np.degrees(_np.arcsin(rel[:, 2] / r))
+    uncovered = []
+    for e0 in _np.arange(el_range[0], el_range[1], bin_deg):
+        for a0 in _np.arange(az_range[0], az_range[1], bin_deg):
+            am = a0 + bin_deg * 0.5
+            em = e0 + bin_deg * 0.5
+            d = _np.array([_np.sin(_np.radians(am)) * _np.cos(_np.radians(em)),
+                           -_np.cos(_np.radians(am)) * _np.cos(_np.radians(em)),
+                           _np.sin(_np.radians(em))])
+            hit, loc, _nrm, _idx = obj.ray_cast(bpy.context.evaluated_depsgraph_get(), tuple(C + d * 0.30),
+                                                tuple(-d))
+            if not hit:
+                continue
+            skin_r = float(_np.linalg.norm(_np.array(loc) - C))
+            # guide points in the cell
+            sel = (az >= a0) & (az < a0 + bin_deg) & (el >= e0) & (el < e0 + bin_deg)
+            if not sel.any():
+                uncovered.append((round(float(am), 1), round(float(em), 1), None))
+                continue
+            gap = _np.abs(r[sel] - skin_r).min()
+            if gap > max_gap:
+                uncovered.append((round(float(am), 1), round(float(em), 1), round(float(gap) * 1000, 1)))
+    return {"cells": len(uncovered), "uncovered_az_el_gap_mm": uncovered[:80],
+            "note": "gap None = no guide point in cell; gap mm = nearest guide above skin"}
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
