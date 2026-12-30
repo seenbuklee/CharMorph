@@ -106,6 +106,9 @@ loss 82.6 -> 15.4. Inseam has no morph control (leg length), so it stays long by
 - `render_clay(path, cx=None, z_hi=None, size=0.30, res=1024)` - front orthographic clay
   render (Cycles CPU, 1 sample, emission shader shaded by N.L, no lights, restores the
   scene settings). ~1.4 s at 1024 px.
+- `set_scale(s)` - uniform object scale; morphs cannot change height, so a girth-fitted
+  body is brought to the target height with `s = target_h / measured_h` (0.9284 gives
+  162.0 cm from the 174.5 cm unscaled fit).
 
 Face fit pipeline (host scripts; MediaPipe Tasks FaceLandmarker, 468 landmarks):
 
@@ -127,5 +130,14 @@ Result (Vitruvian + NorthIndian + Gender_Female=1 + body-fit controls):
 
 V2 is the kept result: same accuracy without touching the cranium.
 Artifacts: `out/fit2/fitted_face_v2.blend`, `report_face_v2.json`, `face_fitted_v2.png`.
-(In the bridge session the body scale 0.9284 is not applied; object scale lives with the
-body fit file.)
+
+G3 cross-panel stability (30 Dec): FAIL. Fitted landmark sets from panels 1, 2, 4
+differ by 0.0321 / 0.0188 / 0.0320 * IOD (p1-p2, p1-p4, p2-p4) against a gate of 0.015.
+The cause is in the reference: panel 2's own landmarks differ from panel 1 by
+0.0443 * IOD (panel 1 vs 4 differ 0.0109 * IOD) - the AI-generated grid panels are not
+one face at that tolerance. Panel 2's fit also stalled (5.953 -> 5.738 px, 38 bound
+hits) while panel 4's fit closed to 2.194 px. G2 passes: 0.0143 * IOD.
+
+Final combined character (30 Dec): body-fit controls + face V2 controls + scale 0.9284
+-> height 162.0, bust 88.4, waist 71.0, hip 94.2, inseam 77.1 cm
+(`out/fit2/fitted_character_v2.blend`).

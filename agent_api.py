@@ -672,3 +672,16 @@ def render_clay(path, cx=None, z_hi=None, size=0.30, res=1024):
     return {"path": p, "cx": round(cx, 4), "z_hi": round(z_hi, 4), "size": size, "res": res,
             "pixel_size_m": size / res}
 
+
+def set_scale(s=1.0):
+    """Uniform object scale.  Morphs cannot change a character's height, so a
+    body fitted by girths is brought to the target height by scaling the
+    object: s = target_height / measured_height (unscaled)."""
+    obj = _obj()
+    s = float(s)
+    if not 0.5 <= s <= 1.5:
+        raise ValueError("scale %r out of range 0.5..1.5" % s)
+    obj.scale = (s, s, s)
+    bpy.context.view_layer.update()
+    return {"scale": [s, s, s], "height_cm": round(float(obj.dimensions.z) * 100.0, 1)}
+
