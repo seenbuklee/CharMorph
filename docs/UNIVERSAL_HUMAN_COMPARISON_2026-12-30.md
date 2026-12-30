@@ -161,3 +161,44 @@ lids and enlarged eyes to match 468 landmarks); iris pale; brows faint; no lash 
 neutral->deadpan; lips desaturated; hair loose instead of tied; no bindi/earrings.
 Fix candidates: reset lid openness/eye size/asymmetry to neutral; add mild smile (FACS);
 dark brows/lash line; warm lips; then hair tied back.
+
+## 8. Nobody (github.com/EddizEge/nobody) — the code (30 Dec)
+
+No image files, no scans: TypeScript + WebGPU, 17,679 lines / 394 files (written by Claude
+Opus 5.6, 23-27 Dec 2026). Needs WebGPU (Chrome 135+), 9 storage buffers per stage,
+Float16Array. Code is Turkish-named (deri skin, goz eye, kil hair, kas muscle, dudak lip).
+- Colour: src/cizici/renk.ts = two-layer Kubelka-Munk over 31 wavelengths (400-700 nm,
+  10 nm), CIE 1931 CMFs + D65 + OMLC haemoglobin (oxy/deoxy) + melanin/base power laws
+  (Jacques), internal reflection factor 0.47/(1-0.53R) (n=1.4); 64x64x4 LUT over melanin
+  0.5-15%, blood 0.1-15%, oxygen 0.3-0.95. Per-region table TEN: [melanin %, blood %,
+  oxygen] + [narrow a, wide a, narrow share, F0 x] e.g. lips blood 9, mouth inside 12,
+  nose wing 4.8, cheek 2.3, under-eye oxygen 0.45, ear 4.4.
+- Shading (src/cizici/yuzey.wgsl): diffuse from pre-scattered layers 0.5/1/2/4 mm (Gaussian
+  expansion of Burley), two specular lobes each with its own normal: narrow lobe sees
+  microrelief x1.6, wide lobe sees only base form and deep wrinkles (wide lobe pores off);
+  Fresnel; transmission through ears (KULAKY 1.9/0.3/0.1); peach-fuzz layer with HG g=0.4,
+  albedo 0.9, density noise; sebum film fills microrelief (FILMK 1.15, FILMD 0.3); 3 studio
+  rectangular lamps with LTC + 32-sample soft shadows; 3D value-noise micro relief evaluated
+  in real mm.
+- Pores/creases (src/doku/uret.wgsl): directional Poisson-disk nodes -> Gabriel graph edges
+  (skin lines), pore radius 0.4-1.6x neighbour, shortened along tension-line direction;
+  pore cap and depth stored per texel (7-bit offsets); 3D cellular relief (src/hucre/kubbe)
+  in millimetres so it does not stretch with UV.
+- Measured tables (src/doku/ogrenci*.ts): from Gemini-generated portraits of one invented
+  man at ages 8/24/58/90: 12,000 creases + 17,196 spots at 58 as strokes (place, direction,
+  size, strength); colour/shine/relief grids (104x104 face colour, 48x36 one eye, 384x384
+  loose-skin relief at 90); mesh offsets; expression movements. Tables = 1/3 of source
+  bytes, 84 lines; measuring scripts not in repo.
+- Geometry/physics: control mesh subdivided 3x = ~165k points, fixed point order; 51,855
+  tetrahedra (fat soft, cartilage stiff) solved at 480 Hz; 23 FACS-style muscles; contact
+  pushes blood out of skin; 4 age heads blended, physics solved on the 58-year-old.
+- Hair: 197,162 hairs, compute shader per hair with exact pixel coverage, 3 nearest kept per
+  pixel (src/kil/kil.wgsl). Eyes: sphere+cornea, view ray refracted before iris relief,
+  focus table, gaze follow + blinks (src/goz). Water, sweat, wind, snow, sound.
+
+What to lift into our Cycles/Blender whole-body skin without image authoring: per-region
+melanin/blood/oxygen table (their TEN) as vertex-group masks over our chromophore LUT;
+Principled Coat as the narrow second lobe with Coat Normal = pore bump while base Normal =
+large form only; Sheen as fuzz (their HG g=0.4); tension maps -> blanching (blood out of
+compressed skin); directional pore field (Poisson -> Gabriel edges) generated in Geometry
+Nodes at mm scale, not UV.
