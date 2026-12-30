@@ -711,7 +711,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 continue
             rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
                 if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
-            lift = 0.012 * float(_np.sin(_np.pi * min(t / 0.45, 1.0)))
+            lift = 0.012 * float(_np.sin(_np.pi * min(t / 0.45, 1.0))) * min(1.0, t / 0.2)
             pts.append(_np.array([cx, cy, C.z]) + sph(th_i, ang) * (r + rad * 0.85 + lift))
             rr.append(rad)
         return pts, rr
@@ -771,6 +771,12 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 p, rr = arc(sgn * thc, a0c, 122.0, steps=max(steps_front // 2, 8))
                 if p:
                     spines.append(finish(p, rr, j))
+    # bridge guides: radial-start in the side/behind-ear band measured bare by hair_coverage_probe
+    for sgn in (1.0, -1.0):
+        for j, (thb, e0b) in enumerate(((86.0, 6.0), (104.0, 6.0), (112.0, 8.0), (122.0, 8.0), (132.0, 6.0))):
+            p, rr = arc(sgn * thb, e0b, 122.0, steps=max(steps_front // 2, 8))
+            if p:
+                spines.append(finish(p, rr, j))
     # back hemisphere: rear hairline roots sweeping up over the occiput to T
     _back = [100.0 + 80.0 * j / 12.0 for j in range(13)]
     _back += [-x for x in _back[:-1]]
