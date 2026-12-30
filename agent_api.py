@@ -831,7 +831,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 continue
             off = 0.003 + 0.004 * float(_np.sin(_np.pi * min(t * 1.6, 1.0)))
             p_t.append(_np.array([cx, cy, C.z]) + v * (r + off))
-            rr_t.append(radius_mid * 0.7)
+            rr_t.append(radius_mid * 0.35)
         if p_t:
             spines.append((p_t, rr_t))
     # nape loops: small S-curls behind the ear and under the bun
@@ -851,15 +851,25 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
                 rr_n.append(radius_mid * 0.55)
             if p_n:
                 spines.append((p_n, rr_n))
-    # bun cluster: short spiral clumps around T forming the low occiput bun
-    for b in range(12):
-        a0 = 2 * _np.pi * b / 12
-        p, rr = [], []
-        for i in range(12):
-            ang = a0 + 2.4 * i / 11.0
-            p.append(T + bun_radius * 1.05 * _np.array([_np.cos(ang), 0.45 + 0.25 * _np.sin(a0 + i * 0.3), _np.sin(ang)]))
-            rr.append(0.011)
-        spines.append((p, rr))
+    # bun: soft coiled ring around T (3 wraps at decreasing radius) plus centre fill
+    for c in range(3):
+        p_b, rr_b = [], []
+        rad_c = bun_radius * (0.78 - 0.12 * c)
+        yoff = -0.010 + 0.012 * c
+        for i in range(36):
+            a = 2 * _np.pi * 2.2 * i / 35.0
+            p_b.append(T + _np.array([rad_c * _np.cos(a), yoff + 0.004 * _np.sin(a * 1.5), rad_c * _np.sin(a)]))
+            rr_b.append(0.012)
+        spines.append((p_b, rr_b))
+    for c in range(4):
+        a0 = 2 * _np.pi * c / 4
+        p_b, rr_b = [], []
+        for i in range(18):
+            a = a0 + 2.6 * i / 17.0
+            rr0 = bun_radius * 0.30 * (i / 17.0)
+            p_b.append(T + _np.array([rr0 * _np.cos(a), -0.012 + 0.008 * _np.sin(a), rr0 * _np.sin(a)]))
+            rr_b.append(0.011)
+        spines.append((p_b, rr_b))
 
     # guide hairs: one Hair Curve per clump spine (Bezier-ready control points + radius)
     gcur = bpy.data.hair_curves.new(name + "_guides")
@@ -1809,6 +1819,37 @@ def hide_objects(prefixes=("cm_hair", "cm_children", "cm_clumps"), hide=True):
             o.hide_viewport = hide
             changed.append(o.name)
     return {"count": len(changed), "objects": changed}
+
+
+def hair_penetration_probe(step=4, objects=None):
+    """Count curve points inside the body mesh (closest-point normal sign test)."""
+    import numpy as _np
+    from mathutils import Vector as _V
+    obj = _obj()
+    names = objects or [o.name for o in bpy.data.objects
+                        if o.type == "CURVES" and o.name.startswith(("cm_children", "cm_hair"))]
+    out = {"objects": {}, "inside_total": 0}
+    for nm in names:
+        o = bpy.data.objects.get(nm)
+        if o is None:
+            continue
+        n = len(o.data.points)
+        pos = _np.empty(n * 3, dtype=_np.float32)
+        o.data.points.foreach_get("position", pos)
+        pts = pos.reshape(-1, 3)[::int(step)]
+        inside, samples = 0, []
+        for p in pts:
+            loc, nrm, idx, dist = obj.closest_point_on_mesh(_V((float(p[0]), float(p[1]), float(p[2]))))
+            if loc is None:
+                continue
+            d = _V((float(p[0]), float(p[1]), float(p[2]))) - loc
+            if d.dot(nrm) < 0 and dist < 0.05:
+                inside += 1
+                if len(samples) < 5:
+                    samples.append([round(float(x), 4) for x in p])
+        out["objects"][nm] = {"sampled": int(len(pts)), "inside": inside, "samples": samples}
+        out["inside_total"] += inside
+    return out
 
 
 def wear_asset(name, fit=True):
