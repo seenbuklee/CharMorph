@@ -1445,6 +1445,37 @@ def ray_grid_probe(az_list=(86.0, 90.0, 94.0, 98.0, 102.0, 106.0, 110.0, 120.0, 
     return out
 
 
+def hair_debug_guides(path=None, size=0.20, res=1024, samples=12):
+    """Debug view: hide children, show the clump guide curves in emissive red (thickened) and
+    render the ear crop — tells whether a guide actually crosses the bare band."""
+    import numpy as _np
+    g = bpy.data.objects.get("cm_clumps_guides")
+    if g is None:
+        return {"error": "cm_clumps_guides missing"}
+    for nm, hid in (("cm_children", True), ("cm_children_py", True), ("cm_clumps", True),
+                    ("cm_clumps_guides", False)):
+        o = bpy.data.objects.get(nm)
+        if o is not None:
+            o.hide_render = hid
+            o.hide_viewport = hid
+    mat = bpy.data.materials.get("cm_guide_debug")
+    if mat is None:
+        mat = bpy.data.materials.new("cm_guide_debug")
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        if bsdf is not None:
+            bsdf.inputs["Base Color"].default_value = (1.0, 0.05, 0.05, 1.0)
+            if "Emission Color" in bsdf.inputs:
+                bsdf.inputs["Emission Color"].default_value = (1.0, 0.05, 0.05, 1.0)
+                bsdf.inputs["Emission Strength"].default_value = 4.0
+    g.data.materials.clear()
+    g.data.materials.append(mat)
+    rad = _np.full(len(g.data.points), 0.0012, dtype=_np.float32)
+    g.data.points.foreach_set("radius", rad)
+    return render_portrait(path=path, size=size, res=res, samples=samples,
+                           engine="CYCLES", yaw_deg=90.0)
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
