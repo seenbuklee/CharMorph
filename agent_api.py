@@ -438,6 +438,13 @@ def set_skin(values):
     return {"set": list(values.keys())}
 
 
+def reload_library():
+    """Re-read the CharMorph data dir (character list, hair_colors.yaml, aliases)."""
+    charlib.library.load()
+    return {"characters": len(charlib.library.chars),
+            "hair_colors": sorted(charlib.library.hair_colors.keys())}
+
+
 def set_hair(style, color=None):
     """Create/assign a hairstyle on the active character (curve or particle, per the pack)."""
     c = _char()
@@ -684,4 +691,119 @@ def set_scale(s=1.0):
     obj.scale = (s, s, s)
     bpy.context.view_layer.update()
     return {"scale": [s, s, s], "height_cm": round(float(obj.dimensions.z) * 100.0, 1)}
+
+
+def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
+                    yaw_deg=0.0, denoise=True):
+    """Studio portrait with the character's real materials (skin, eyes), Cycles CPU.
+
+    Three area lights (key / fill / rim) + flat grey world; front orthographic camera,
+    optionally orbited by yaw_deg around the vertical axis.  Restores the scene settings.
+    """
+    import math
+    import numpy as _np
+    obj = _obj()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    co = _np.empty(len(me.vertices) * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    mw = _np.array(obj.matrix_world)
+    co = co @ mw[:3, :3].T + mw[:3, 3]
+    ev.to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    if z_hi is None:
+        z_hi = zmax + 0.03
+    if cx is None:
+        sel = co[co[:, 2] >= zmax - 0.20]
+        cx = float((sel[:, 0].min() + sel[:, 0].max()) * 0.5)
+    zc = z_hi - size * 0.5
+
+    scn = bpy.context.scene
+    saved = {"engine": scn.render.engine, "resx": scn.render.resolution_x,
+             "resy": scn.render.resolution_y, "filepath": scn.render.filepath,
+             "samples": getattr(scn.cycles, "samples", None),
+             "device": getattr(scn.cycles, "device", None), "vt": scn.view_settings.view_transform,
+             "world": scn.world, "fmt": scn.render.image_settings.file_format}
+
+    cam = bpy.data.objects.get("cm_portrait_cam")
+    if cam is None:
+        cd = bpy.data.cameras.new("cm_portrait_cam")
+        cam = bpy.data.objects.new("cm_portrait_cam", cd)
+        scn.collection.objects.link(cam)
+    ang = math.radians(yaw_deg)
+    R = 2.0
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = size
+    cam.data.clip_start = 0.05
+    cam.data.clip_end = 10.0
+    cam.location = (cx + math.sin(ang) * R, -math.cos(ang) * R, zc)
+    cam.rotation_euler = (math.radians(90.0), 0.0, ang)
+    scn.camera = cam
+
+    from mathutils import Vector
+
+    def light(name, loc, energy, size_l, color):
+        lo = bpy.data.objects.get(name)
+        if lo is None:
+            ld = bpy.data.lights.new(name, "AREA")
+            lo = bpy.data.objects.new(name, ld)
+            scn.collection.objects.link(lo)
+        ld = lo.data
+        ld.shape = "SQUARE"
+        ld.size = size_l
+        ld.energy = energy
+        ld.color = color
+        lo.location = (cx + loc[0], loc[1], zc + loc[2])
+        d = Vector((cx, 0.0, zc + 0.02)) - lo.location
+        lo.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+        return lo
+
+    light("cm_key", (-0.75, -1.15, 0.45), 110.0, 0.8, (1.0, 0.95, 0.90))
+    light("cm_fill", (1.05, -0.95, 0.10), 35.0, 1.2, (0.86, 0.92, 1.0))
+    light("cm_rim", (0.45, 1.05, 0.55), 90.0, 0.5, (1.0, 0.98, 0.94))
+
+    w = bpy.data.worlds.get("cm_studio_world")
+    if w is None:
+        w = bpy.data.worlds.new("cm_studio_world")
+        w.use_nodes = True
+        bg = w.node_tree.nodes.get("Background")
+        bg.inputs[0].default_value = (0.35, 0.35, 0.35, 1.0)
+        bg.inputs[1].default_value = 0.55
+    scn.world = w
+
+    scn.render.engine = "CYCLES"
+    scn.cycles.device = "CPU"
+    scn.cycles.samples = int(samples)
+    scn.cycles.use_denoising = bool(denoise)
+    try:
+        scn.cycles.denoiser = "OPENIMAGEDENOISE"
+    except Exception:
+        pass
+    scn.render.resolution_x = int(res)
+    scn.render.resolution_y = int(res)
+    scn.render.resolution_percentage = 100
+    scn.render.image_settings.file_format = "PNG"
+    try:
+        scn.view_settings.view_transform = "AgX"
+        scn.view_settings.look = "None"
+    except Exception:
+        pass
+    scn.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+    scn.render.engine = saved["engine"]
+    scn.render.resolution_x = saved["resx"]
+    scn.render.resolution_y = saved["resy"]
+    scn.render.filepath = saved["filepath"]
+    if saved["samples"] is not None:
+        scn.cycles.samples = saved["samples"]
+    if saved["device"] is not None:
+        scn.cycles.device = saved["device"]
+    scn.world = saved["world"]
+    scn.view_settings.view_transform = saved["vt"]
+    scn.render.image_settings.file_format = saved["fmt"]
+    return {"path": path, "cx": round(cx, 4), "z_hi": round(z_hi, 4), "size": size,
+            "res": int(res), "samples": int(samples), "yaw": yaw_deg}
 

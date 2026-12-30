@@ -141,3 +141,36 @@ hits) while panel 4's fit closed to 2.194 px. G2 passes: 0.0143 * IOD.
 Final combined character (30 Dec): body-fit controls + face V2 controls + scale 0.9284
 -> height 162.0, bust 88.4, waist 71.0, hip 94.2, inseam 77.1 cm
 (`out/fit2/fitted_character_v2.blend`).
+
+## Skin, eyes, hair (30 Dec 2026)
+
+`render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48, yaw_deg=0.0)` -
+Cycles CPU studio render with the character's real materials: grey world, 3 area lights
+(key/fill/rim), AgX view, optional yaw orbit; restores scene settings. ~8 s at 600 px / 16 samples.
+
+`reload_library()` - re-reads the data dir (character list and `hair_colors.yaml`).
+`data/hair_colors.yaml` supplies the hair colour enum (Black / DarkBrown / Brown); without it
+`library.hair_colors` is empty and hair materials render with default (white) colour.
+
+Skin calibration used for the medium-brown Indian target (concept.pdf p39):
+Melanin Fraction 1.0, Hemoglobin Fraction 1.0, Hue 0.54, Saturation 1.4, Value 1.0,
+EastAsian 0, Tone 0, Melanin Blend 0 -> rendered cheek RGB ~ (172,132,105), R/G 1.295,
+B/G 0.796 against the reference panel's R/G 1.327, B/G 0.812.
+Primary Iris Color (0.10,0.05,0.025), Secondary (0.16,0.08,0.04), Sclera Yellowness 0.03,
+Iris Color Blend 1.0; Roughness Multiplier 1.25.
+
+Hair: `set_hair(style="Back1", color="Black")` (GN curve hair, no simulation) - the pack
+hairstyles are Eve, Back1, Bob, Combover_zoro_d, SceneHair_1_O4saken, SlickedBack; none is
+a centre-parted low bun. Back1 is dark, long, brushed back (no part, no bun).
+
+Quality guard finding (vision review, 3 rounds): the stock CharMorph/Vitruvian skin after
+calibration reads golden-tan but stays waxy (uniform gloss, no pore detail at this
+resolution), eyebrows nearly invisible, irises remain pale even with Iris Color Blend 1.0,
+and face and body gloss differ. It does not reach Chris Jones-level skin; treat it as a
+base to refine, not a finished skin.
+
+Bridge on the bpy Python module (30 Dec): the bridge also runs under `bpy` 5.3.1 in a venv
+(`uv venv --python 3.13 .venv; uv pip install bpy==5.3.1 numpy`, ~1 GB) via `bpy_bridge.py`
+(addon enable + `agent_bridge.serve`); no flatpak Blender start needed.
+State saved: `out/fit2/fitted_character_skinhair_v1.blend`, renders
+`final_skin_hair_v1.png`, `final_skin_hair_v2.png`.
