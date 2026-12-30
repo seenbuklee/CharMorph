@@ -1417,6 +1417,34 @@ def hair_coverage_probe(guide_name="cm_clumps_guides", bin_deg=5.0,
             "note": "gap None = no guide point in cell; gap mm = nearest guide above skin"}
 
 
+def ray_grid_probe(az_list=(86.0, 90.0, 94.0, 98.0, 102.0, 106.0, 110.0, 120.0, 130.0),
+                   el_list=(4.0, 8.0, 12.0, 16.0, 20.0, 24.0)):
+    """Skin radius (mm from head centre) on an (az, el) grid — shows where rays hit the ear
+    (radius larger than the scalp reference at az 130)."""
+    import numpy as _np
+    obj = _obj()
+    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    co = _np.empty(len(me.vertices) * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    ev.to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    top = co[co[:, 2] > zmax - 0.05]
+    cx, cy = float(top[:, 0].mean()), float(top[:, 1].mean())
+    C = _np.array([cx, cy, zmax - 0.095])
+    out = {"az": list(az_list), "r_mm_by_el": {}}
+    for el in el_list:
+        row = []
+        for az in az_list:
+            a = _np.radians(az); e = _np.radians(el)
+            d = _np.array([_np.sin(a) * _np.cos(e), -_np.cos(a) * _np.cos(e), _np.sin(e)])
+            hit, loc, _n, _i = obj.ray_cast(tuple(C + d * 0.30), tuple(-d))
+            row.append(round(float(_np.linalg.norm(_np.array(loc) - C)) * 1000, 1) if hit else None)
+        out["r_mm_by_el"][str(el)] = row
+    return out
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
