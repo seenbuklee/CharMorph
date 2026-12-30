@@ -770,6 +770,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         a0k = a0_front + 6.0 - 16.0 * (abs(th) / 80.0) ** 1.3 + rng.uniform(-1.2, 1.2)
         p, rr = arc(th, a0k, 122.0, steps=steps_front)
         if p:
+            if abs(th) > 70.0:
+                rr = [float(v) * 0.35 for v in rr]  # PASS-33: temple-front fan guides thinned so copies make a wisp band, not a slab
             spines.append(finish(p, rr, k))
     for sgn in (1.0, -1.0):
         for j in range(n_side):
