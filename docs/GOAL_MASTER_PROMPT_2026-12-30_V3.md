@@ -1089,6 +1089,19 @@ masses; central dark cleft noted; coverage 82 holes above8=0; penetration 0.
 [PASS-22] swirl 24 deg; centre pair |az|<4 crosses part at -14 deg: front cleft softened;
 gates green; owner annotations: crown still clumped (profile), top has 7 channel loops, thick
 sideburn slab flagged, behind-ear bare flagged, nose bulbous, skin pebbly red flagged.
+[PASS-BASELINE] 2026-12-30: render_compare added (ortho head, neutral rig, yaw/pitch), crops
+made from pg-038/039/041 with sidecars; baseline montages front/side/back built; vision:
+crown rough clumped spiky, top 2 long troughs plus multiple gaps, sideburn slab, bun too
+large, behind-ear skin exposed, face D-21..D-26 visible; penetration 0; coverage 82 holes
+above8=0; head-height fraction and lens match still coarse (bbox scaling).
+[PASS-23] D-11a test: base sub_clumps 7 -> 3 and k 63 -> 147 (intended keep strands per rope,
+actual total base curves 20,538 -> 47,922). Result NEGATIVE: top channels worsened to 3-4
+wider troughs with thicker bundles; front and back montages still slab/puffy/spiky; gates
+penetration 0, coverage 82 holes above8=0; reverted run_copies to k 63 sub_clumps 7.
+Lesson: fewer ropes with more strands each thickens each bundle and WIDENS the exposed gaps;
+guide layout / layer azimuth distribution must be the cause of the top troughs, not rope
+count alone. Logged for D-11 hypothesis order: test (d)/(e) next (outer wave on crown; part
+swirl/crossover) and improve guide coverage over the vertex.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1630,7 +1643,9 @@ terms, apply it first, then report the pass. Never argue the summary back at him
 [ADD-01] 2026-12-30 V3 created. Contains fact register from P38/P39/P41, annotation map
   ANN-01..04, gates G-01..G-20, procedures PROC-01..09, ledger L-01..L-22, pass history
   PASS-01..22, code reference.
-[ADD-02] (next correction or new fact goes here with date and source path)
+[ADD-02] 2026-12-30 baseline compare pipeline built; PASS-23 (sub_clumps 3, k 147) rejected
+  and reverted; evidence under out/compare/ (refcrops with sidecars, renders pass22/pass23,
+  montage pass22/pass23, numbers baseline_* and pass23_*).
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
