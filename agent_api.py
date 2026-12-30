@@ -709,7 +709,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             v = v / (float(_np.linalg.norm(v)) + 1e-12)
             # part swirl: near-centre strands sweep sideways while passing over the crown (centre part
             # opens left and right instead of a radial fan of spikes at the vertex)
-            if abs(theta) < 30.0 and False:  # PASS-28 TEST: swirl mechanism removed, straight-back layout
+            if abs(theta) < 30.0:
                 _sg = 1.0 if theta >= 0 else -1.0
                 _amp = 24.0 if abs(theta) >= 4.0 else -14.0  # centre pair crosses the part to close the crown cleft
                 _sw = _np.radians(_amp) * float(_np.sin(_np.pi * t)) * max(0.0, 1.0 - abs(theta) / 30.0) * _sg

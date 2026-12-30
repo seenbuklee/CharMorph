@@ -1146,6 +1146,19 @@ entirely and redesign the vertex guide block (straight-back centre-part layout w
 dedicated narrow centre gap and explicit crown fill guides) in make_hair_clumps.
 Numbers pass27: 326 guides, 14804 points; base 20538, outer 6520, fuzz 1358, temple 3450
 (total 31866 curves); six views 768 px 16 spp pass27.
+[PASS-28] D-11 new-family test: swirl mechanism disabled entirely (if abs(theta)<30 and False)
+with dense straight-back fan n_front 56, outer wave 0. Result NEGATIVE: top shows FOUR
+principal long fore-aft light troughs through the mid-crown toward the front hairline, no
+swirl; front is a dense upright fan of spikes with no part and harder receded temples; left
+and back show tall domed crown with dense striated fan, oversized bun, exposed orange ears.
+Gates: penetration 0; coverage 77 holes above8=0. Both single-mechanism families (swirl on,
+swirl off) fail; troughs are produced by guide convergence/rope gaps over the crown, not by
+swirl alone. Reverted to pass-24 state (swirl 24/-14, n_front 40, outer wave 0). Next family:
+add a dedicated crown cover layer (new thin layer in run_copies, az_keep ((-30,30),), straight
+back, sub_clumps 1, spread high, wave 0) to fill the grooves/part strip without touching the
+underlying guide layout.
+Numbers pass28: 342 guides, 15572 points; base 21546, outer 6840, fuzz 1358, temple 3180
+(total 32924 curves); six views 768 px 16 spp pass28.
 
 [V3-14] CODE AND SCENE REFERENCE (CURRENT)
 [CODE-ENV] Repo /home/riju279/Documents/code/CharMorph branch agent-mcp-upstream.
@@ -1699,6 +1712,9 @@ terms, apply it first, then report the pass. Never argue the summary back at him
   negative: top retains two flanking troughs; swirl/guide-count family closed per V3-24.2;
   reverted to pass 24 state; pass26/pass27 evidence saved; next: redesign vertex guide block
   without swirl (straight-back centre part with explicit crown fill).
+[ADD-06] 2026-12-30 PASS-28 swirl-off dense straight fan negative (4 fore-aft top troughs, no
+  part, spike fan); reverted to pass 24 state (swirl 24/-14, n_front 40, outer wave 0);
+  pass28 evidence saved; next family: dedicated crown cover layer over |az|<30.
 
 [V3-35] FINAL INSTRUCTION
 [V3-35.1] Start every turn inside the goal by choosing the next defect from the open stage in
