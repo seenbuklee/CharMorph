@@ -1165,6 +1165,76 @@ def make_guide_hair(n_guides=48, density=30000.0, radius=0.00012, tail=0.13, clu
             "tie": [round(float(v), 3) for v in T]}
 
 
+def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
+                              guide_name="cm_clumps_guides", name="cm_children"):
+    """Children hair from the clump guide set: Interpolate Hair Curves -> Clump -> Profile -> Material.
+
+    Houdini analogue: Copy to Points of the profile circle on the guide points, plus the
+    width/orient attributes; here Blender's bundled hair node groups do the same job.
+    """
+    obj = _obj()
+    src = bpy.data.objects.get(guide_name)
+    if src is None or src.type != "CURVES":
+        return {"error": "guide object not found", "guide": guide_name}
+    old = bpy.data.objects.get(name)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    cur = bpy.data.hair_curves.new(name)
+    cs = [len(c.points) for c in src.data.curves]
+    cur.add_curves(cs)
+    n = len(src.data.points)
+    pos = _np.empty(n * 3, dtype=_np.float32)
+    rad = _np.empty(n, dtype=_np.float32)
+    src.data.points.foreach_get("position", pos)
+    src.data.points.foreach_get("radius", rad)
+    cur.points.foreach_set("position", pos)
+    cur.points.foreach_set("radius", rad)
+    cobj = bpy.data.objects.new(name, cur)
+    obj.users_collection[0].objects.link(cobj)
+    cobj.parent = obj
+    groups = _hair_asset_groups(["Set Attachment Surface", "Redistribute Curve Points",
+                                 "Interpolate Hair Curves", "Clump Hair Curves",
+                                 "Set Hair Curve Profile"])
+    ng = bpy.data.node_groups.get("CM_Children")
+    if ng is None:
+        ng = bpy.data.node_groups.new("CM_Children", "GeometryNodeTree")
+        ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        gi = ng.nodes.new("NodeGroupInput")
+        go = ng.nodes.new("NodeGroupOutput")
+        n_att = ng.nodes.new("GeometryNodeGroup"); n_att.node_tree = groups[0]
+        n_red = ng.nodes.new("GeometryNodeGroup"); n_red.node_tree = groups[1]
+        n_int = ng.nodes.new("GeometryNodeGroup"); n_int.node_tree = groups[2]
+        n_clu = ng.nodes.new("GeometryNodeGroup"); n_clu.node_tree = groups[3]
+        n_pro = ng.nodes.new("GeometryNodeGroup"); n_pro.node_tree = groups[4]
+        n_set = ng.nodes.new("GeometryNodeSetMaterial")
+        n_att.inputs["Surface Object"].default_value = obj
+        n_red.inputs["Factor"].default_value = 1.0
+        n_int.inputs["Density"].default_value = float(density)
+        n_clu.inputs["Factor"].default_value = float(clump)
+        n_pro.inputs["Radius"].default_value = float(radius)
+        n_pro.inputs["Replace Radius"].default_value = False
+        mat = None
+        for m0 in bpy.data.materials:
+            if m0.name.startswith("hair_"):
+                mat = m0
+                break
+        if mat is None:
+            from .hair import create_hair_material
+            mat = create_hair_material("hair_children", "Black")
+        n_set.inputs["Material"].default_value = mat
+        for a, b in ((gi, n_att), (n_att, n_red), (n_red, n_int), (n_int, n_clu),
+                     (n_clu, n_pro), (n_pro, n_set), (n_set, go)):
+            ng.links.new(a.outputs[0], b.inputs[0])
+    mod = cobj.modifiers.new("CM_Children", "NODES")
+    mod.node_group = ng
+    dg = bpy.context.evaluated_depsgraph_get()
+    evg = cobj.evaluated_get(dg)
+    count = len(evg.data.curves) if hasattr(evg.data, "curves") else -1
+    return {"object": cobj.name, "guide_curves": len(cs), "child_curves": int(count),
+            "density": density, "radius": radius, "clump": clump}
+
+
 def wear_asset(name, fit=True):
     """Fit an asset from the character's asset list (e.g. 'Shirt', 'Tearline')."""
     c = _char()
