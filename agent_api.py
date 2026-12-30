@@ -603,6 +603,144 @@ def hair_mod_info():
     return out
 
 
+def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008,
+                     radius_tie=0.012, seg=6, name="cm_clumps", tail_len=0.16, seed=7):
+    """Clump-as-primitive blockout: each spine becomes a bundle of spindle ('ice-cream') strands.
+
+    Strands: offset around the spine, tapered r(t) = r_spine * (0.25 + 0.75*sin(pi*t)^0.8),
+    per-clump random colour in the colour attribute 'cm_clump_col' (preview material
+    cm_clump_preview reads it, so every clump is distinguishable).
+    """
+    import numpy as _np
+    import random
+    from mathutils import Vector
+
+    rng = random.Random(seed)
+    obj = _obj()
+    for nm in (name, name + "_curves", name + "_mesh", "cm_blockout_curves", "cm_blockout_mesh", "cm_guides"):
+        o = bpy.data.objects.get(nm)
+        if o:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    nv = len(me.vertices)
+    co = _np.empty(nv * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    ev.to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    top = co[co[:, 2] > zmax - 0.05]
+    cx = float(top[:, 0].mean())
+    cy = float(top[:, 1].mean())
+    C = Vector((cx, cy, zmax - 0.095))
+
+    def ray_len(d):
+        d = Vector(d).normalized()
+        res, loc, nrm, idx = obj.ray_cast(C, d)
+        if not res:
+            return None
+        return (Vector(loc) - C).length
+
+    rb = ray_len((0.0, 1.0, -0.05))
+    back = Vector((cx, cy, zmax - 0.095)) + Vector((0.0, 1.0, -0.05)).normalized() * rb
+    T = _np.array([cx, back.y + 0.016, zmax - 0.150])
+
+    def sph(th, al):
+        th = _np.radians(th); al = _np.radians(al)
+        return _np.array([_np.sin(th) * _np.cos(al), -_np.cos(th) * _np.cos(al), _np.sin(al)])
+
+    def arc(theta, a0, a1, steps=9):
+        pts, rr = [], []
+        for i in range(steps):
+            t = i / (steps - 1)
+            r = ray_len(sph(theta, a0 + (a1 - a0) * t))
+            if r is None:
+                continue
+            rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
+                if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
+            pts.append(_np.array([cx, cy, C.z]) + sph(theta, a0 + (a1 - a0) * t) * (r + rad * 0.85))
+            rr.append(rad)
+        return pts, rr
+
+    spines = []
+    for k in range(n_front):
+        p, rr = arc(-68.0 + 136.0 * k / max(n_front - 1, 1), 34.0, 120.0)
+        if p:
+            p.append(T.copy()); rr.append(radius_tie)
+            for j in (1, 2, 3):
+                p.append(T + _np.array([0.0, 0.010 * j, -tail_len * j / 3.0]))
+                rr.append(radius_tie * (1 - 0.25 * j / 3.0))
+            spines.append((p, rr))
+    for th in (-84.0, 84.0):
+        p, rr = arc(th, 8.0, 110.0, steps=8)
+        if p:
+            p.append(T.copy()); rr.append(radius_tie)
+            for j in (1, 2, 3):
+                p.append(T + _np.array([0.0, 0.010 * j, -tail_len * j / 3.0])); rr.append(radius_tie)
+            spines.append((p, rr))
+
+    def frame(t):
+        t = t / (float(_np.linalg.norm(t)) + 1e-12)
+        up = _np.array([0.0, 0.0, 1.0]) if abs(t[2]) < 0.9 else _np.array([1.0, 0.0, 0.0])
+        b = _np.cross(t, up); b /= (float(_np.linalg.norm(b)) + 1e-12)
+        return _np.cross(b, t), b
+
+    verts, faces, cols = [], [], []
+    for sp, sr in spines:
+        ns = len(sp)
+        base_col = (rng.random(), rng.random(), rng.random(), 1.0)
+        for j in range(n_strands):
+            phi = 2 * _np.pi * j / n_strands + rng.uniform(-0.35, 0.35)
+            gap = rng.uniform(0.35, 0.75)
+            taper = rng.uniform(0.75, 1.0)
+            base = len(verts)
+            for i in range(ns):
+                a = _np.array(sp[max(i - 1, 0)]); b = _np.array(sp[min(i + 1, ns - 1)])
+                n, bv = frame(b - a)
+                tt = i / (ns - 1)
+                shape = 0.25 + 0.75 * float(_np.sin(_np.pi * tt) ** 0.8) if tt < 0.85 else 0.25 - 0.1 * (tt - 0.85) / 0.15
+                off = (sr[i] * gap) * (_np.cos(phi + 0.6 * tt) * n + _np.sin(phi + 0.6 * tt) * bv)
+                p = _np.array(sp[i]) + off
+                r = max(float(sr[i]) * shape * taper * (0.85 if j else 1.0), 0.0015)
+                for k in range(seg):
+                    ang = 2 * _np.pi * k / seg
+                    verts.append(p + r * (_np.cos(ang) * n + _np.sin(ang) * bv))
+                    cols.append(base_col)
+            for i in range(ns - 1):
+                for k in range(seg):
+                    k2 = (k + 1) % seg
+                    faces.append((base + i * seg + k, base + i * seg + k2,
+                                  base + (i + 1) * seg + k2, base + (i + 1) * seg + k))
+            faces.append(tuple(base + k for k in range(seg)))
+            faces.append(tuple(base + (ns - 1) * seg + k for k in reversed(range(seg))))
+
+    m = bpy.data.meshes.new(name)
+    m.from_pydata([tuple(v) for v in verts], [], faces)
+    m.update()
+    ca = m.color_attributes.new("cm_clump_col", "FLOAT_COLOR", "POINT")
+    flat = _np.array(cols, dtype=_np.float32).reshape(-1)
+    ca.data.foreach_set("color", flat)
+    ob = bpy.data.objects.new(name, m)
+    obj.users_collection[0].objects.link(ob)
+    ob.parent = obj
+
+    mat = bpy.data.materials.get("cm_clump_preview")
+    if mat is None:
+        mat = bpy.data.materials.new("cm_clump_preview")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        att = nt.nodes.new("ShaderNodeAttribute")
+        att.attribute_name = "cm_clump_col"
+        nt.links.new(att.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.55
+    m.materials.append(mat)
+    return {"clumps": len(spines), "strands_per_clump": n_strands,
+            "verts": len(verts), "faces": len(faces)}
+
+
 def make_hair_blockout(n_front=9, radius_root=0.012, radius_mid=0.028, radius_tie=0.018,
                        voxel=0.004, name="cm_blockout", tail_len=0.16):
     """Blockout stage: thick swept-back block curves (variable radius) fused to one SDF-like mesh.
