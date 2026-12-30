@@ -18,6 +18,8 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
+from typing import Iterator
+
 import numpy
 
 import bpy, mathutils  # pylint: disable=import-error
@@ -26,6 +28,7 @@ from . import charlib, morphs, utils
 from ..global_logger import logger
 
 dist_thresh = 0.125
+soft_direct_face_ratio = 8
 epsilon = 1e-30
 epsilon2 = 1e-15
 bigval = 1/epsilon
@@ -82,7 +85,7 @@ class Geometry:
     def verts_cnt(self):
         return len(self.verts)
 
-    def verts_enum(self):
+    def verts_enum(self) -> Iterator[tuple[int, numpy.ndarray]]:
         return enumerate(self.verts)
 
     def verts_filter_set(self, _vset):
@@ -120,7 +123,7 @@ class SubsetGeometry(Geometry):
     def verts_cnt(self):
         return len(self.subset)
 
-    def verts_enum(self):
+    def verts_enum(self) -> Iterator[tuple[int, numpy.ndarray]]:
         return ((i, self.verts[i]) for i in self.subset)
 
     def verts_filter_set(self, vset: set):
@@ -192,13 +195,14 @@ class SoftBinder:
         for i, (v, bdist, binding) in enumerate(zip(self.asset_verts, self.dists_asset, self.bindings)):
             if bdist < epsilon2:
                 continue
-            bdist *= 0.75
-            for loc, _, idx, fdist in bvh.find_nearest_range(v.tolist(), bdist):
-                face = faces[idx]
-                self.dists_asset[i] = min(self.dists_asset[i], fdist)
-                fdist = (1 - fdist / bdist) / max(fdist, epsilon)
-                for vi, bw in zip(face, mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc)):
-                    binding[vi] = max(binding.get(vi, 0), bw*fdist)
+            loc, _, idx, fdist = bvh.find_nearest(v.tolist())
+            if idx is None:
+                continue
+            face = faces[idx]
+            self.dists_asset[i] = min(self.dists_asset[i], fdist)
+            fdist = 1 / max(fdist, epsilon)
+            for vi, bw in zip(face, mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc)):
+                binding[vi] = max(binding.get(vi, 0), bw*fdist)
 
     def calc_binding_reverse(self, asset_geom):
         dthresh = min(max(self.dists_asset), dist_thresh)
@@ -223,7 +227,9 @@ class SoftBinder:
     def initial_bind(self, t: utils.Timer):
         self.calc_binding_kd()
         t.time("kdtree")
-        self.calc_binding_direct()
+        # Avoid costly, overly local face projection when the character is much denser than the asset.
+        if len(self.char_geom.faces) <= len(self.asset_verts) * soft_direct_face_ratio:
+            self.calc_binding_direct()
         t.time("bvh direct")
 
 

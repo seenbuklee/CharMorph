@@ -4,11 +4,11 @@
 bl_info = {
     "name": "CharMorph",
     "author": "Michael Vigovsky",
-    "version": (0, 4, 0),
-    "blender": (4, 4, 0),
+    "version": (0, 4, 3),
+    "blender": (5, 3, 0),
     "location": "View3D > Tools > CharMorph",
     "description": "Character creation and morphing, cloth fitting and rigging tools",
     'wiki_url': "",
-    'tracker_url': 'https://github.com/Upliner/CharMorph/issues',
+    'tracker_url': 'https://github.com/seenbuklee/CharMorph/issues',
     "category": "Characters"
 }

@@ -74,11 +74,12 @@ def get_cast_points(bmin: numpy.ndarray, bmax: numpy.ndarray):
     center = (bmin + bmax) / 2
     size = (bmax - bmin).max()
 
-    points = numpy.vstack((center - size, center, center + size))
     return [
-        mathutils.Vector((points[x][0], points[y][1], points[z][2]))
-        for x in range(3) for y in range(3) for z in range(3)
-        if x != 1 or y != 1 or z != 1
+        mathutils.Vector(center + numpy.array((x, y, z)) * size)
+        for x in (-1, 0, 1)
+        for y in (-1, 0, 1)
+        for z in (-1, 0, 1)
+        if (x != 0 or y != 0 or z != 0) and sum(value != 0 for value in (x, y, z)) < 3
     ]
 
 
@@ -99,7 +100,7 @@ def calculate_mask(char_geom: fit_calc.Geometry, bvh_asset, match_func=lambda _i
         return True  # Have ray hit
 
     result = set()
-    for i, co in enumerate(char_geom.verts):
+    for i, co in char_geom.verts_enum():
         if not match_func(i, co):
             continue
         co = mathutils.Vector(co)
@@ -189,6 +190,14 @@ class Fitter(hair.HairFitter):
         if vg_name not in self.mcore.obj.vertex_groups:
             self._add_single_mask(vg_name, afd)
 
+    def _get_mask_geom(self, afd=None):
+        geom = fit_calc.geom_mesh(self.mcore.obj.data)
+        if len(geom.verts) == len(self.geom.verts):
+            geom.verts = self.geom.verts
+        if afd and afd.morph:
+            geom = fit_calc.geom_morph(geom, afd.morph)
+        return geom
+
     def _add_single_mask(self, vg_name, afd: fit_calc.AssetFitData):
         if afd.conf.mask is not None:
             add_mask(self.mcore.obj, vg_name, afd.conf.mask.tolist())
@@ -198,7 +207,7 @@ class Fitter(hair.HairFitter):
         add_mask(
             self.mcore.obj, vg_name,
             calculate_mask(
-                self.get_char_geom(afd), afd.geom.bvh,
+                self._get_mask_geom(afd), afd.geom.bvh,
                 lambda _, co: bbox_match(co, bbox)))
 
     def recalc_comb_mask(self):
@@ -225,10 +234,11 @@ class Fitter(hair.HairFitter):
         if morph_cnt > 1:
             morph_afd = None
 
-        char_geom = self.geom
+        char_geom = self._get_mask_geom()
+        base_verts = char_geom.verts
         if morph_cnt > 0:
             char_geom = fit_calc.geom_morph(char_geom, *(afd.morph for afd in assets if afd.morph is not None))
-            diff = char_geom.verts - self.geom.verts
+            diff = char_geom.verts - base_verts
 
         bboxes = []
         try:
@@ -475,6 +485,10 @@ class Fitter(hair.HairFitter):
             self.fit(afd)
             if hair_deform:
                 self.fit_obj_hair(afd.obj)
+        if hair_deform:
+            for child in self.mcore.obj.children:
+                if child.type == "CURVES":
+                    self.fit_obj_hair(child)
 
     def remove_cache(self, asset):
         keys = [asset.name]

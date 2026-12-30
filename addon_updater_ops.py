@@ -1361,7 +1361,7 @@ def register():
     updater.private_token = None  # "tokenstring"
 
     # Choose your own username, must match website (not needed for GitLab).
-    updater.user = "Upliner"
+    updater.user = "seenbuklee"
 
     # Choose your own repository, must match git name for GitHUb and Bitbucket,
     # for GitLab use project ID (numbers only).
@@ -1370,7 +1370,7 @@ def register():
     # updater.addon = # define at top of module, MUST be done first
 
     # Website for manual addon download, optional but recommended to set.
-    updater.website = "https://github.com/Upliner/CharMorph"
+    updater.website = "https://github.com/seenbuklee/CharMorph"
 
     # Addon subfolder path.
     # "sample/path/to/addon"
