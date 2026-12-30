@@ -605,7 +605,7 @@ def hair_mod_info():
 
 def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.004,
                      radius_tie=0.006, seg=10, name="cm_clumps", tail_len=0.0, seed=7,
-                     a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.022, n_side=8,
+                     a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.034, n_side=8,
                      use_hairline_bins=False):
     """Clump-as-primitive blockout: each spine becomes a bundle of spindle ('ice-cream') strands.
 
@@ -815,14 +815,47 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         p, rr = arc(th, 4.0, 112.0, steps=steps_front)
         if p:
             spines.append(finish(p, rr, k))
+    # face-frame S-tendril each side: temple root, falls in front of the ear along the cheek in an S
+    for sgn in (1.0, -1.0):
+        p_t, rr_t = [], []
+        for i in range(18):
+            t = i / 17.0
+            el = 14.0 - 46.0 * t
+            az_w = sgn * (64.0 + 5.0 * float(_np.sin(2 * _np.pi * 1.25 * t)))
+            v = sph(az_w, el)
+            r = ray_len(v)
+            if r is None:
+                continue
+            off = 0.003 + 0.004 * float(_np.sin(_np.pi * min(t * 1.6, 1.0)))
+            p_t.append(_np.array([cx, cy, C.z]) + v * (r + off))
+            rr_t.append(radius_mid * 0.7)
+        if p_t:
+            spines.append((p_t, rr_t))
+    # nape loops: small S-curls behind the ear and under the bun
+    for sgn in (1.0, -1.0):
+        for j, (az0, el0, dl) in enumerate(((138.0, -14.0, 10.0), (152.0, -20.0, 12.0))):
+            p_n, rr_n = [], []
+            for i in range(14):
+                t = i / 13.0
+                el = el0 - 26.0 * t
+                az_w = sgn * (az0 + dl * float(_np.sin(2 * _np.pi * 1.1 * t)))
+                v = sph(az_w, el)
+                r = ray_len(v)
+                if r is None:
+                    continue
+                off = 0.002 + 0.003 * float(_np.sin(_np.pi * t))
+                p_n.append(_np.array([cx, cy, C.z]) + v * (r + off))
+                rr_n.append(radius_mid * 0.55)
+            if p_n:
+                spines.append((p_n, rr_n))
     # bun cluster: short spiral clumps around T forming the low occiput bun
     for b in range(12):
         a0 = 2 * _np.pi * b / 12
         p, rr = [], []
         for i in range(12):
             ang = a0 + 2.4 * i / 11.0
-            p.append(T + 0.024 * _np.array([_np.cos(ang), 0.45 + 0.25 * _np.sin(a0 + i * 0.3), _np.sin(ang)]))
-            rr.append(0.009)
+            p.append(T + bun_radius * 1.05 * _np.array([_np.cos(ang), 0.45 + 0.25 * _np.sin(a0 + i * 0.3), _np.sin(ang)]))
+            rr.append(0.011)
         spines.append((p, rr))
 
     # guide hairs: one Hair Curve per clump spine (Bezier-ready control points + radius)
