@@ -698,7 +698,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         for i in range(steps):
             t = i / (steps - 1)
             if t < 0.45:
-                ang = a0 + (88.0 - a0) * (t / 0.45) + 14.0 * float(_np.sin(_np.pi * min(t / 0.45, 1.0)))
+                _u = min(t / 0.45, 1.0)
+                ang = a0 + (88.0 - a0) * (_u * _u) + 14.0 * float(_np.sin(_np.pi * _u))
             elif t < 0.70:
                 ang = 88.0
             else:
