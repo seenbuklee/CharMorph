@@ -618,7 +618,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.016, radius_root=0.00
 
     rng = random.Random(seed)
     obj = _obj()
-    for nm in (name, name + "_curves", name + "_mesh", "cm_blockout_curves", "cm_blockout_mesh", "cm_guides"):
+    for nm in (name, name + "_curves", name + "_mesh", name + "_guides", "cm_blockout_curves", "cm_blockout_mesh", "cm_guides"):
         o = bpy.data.objects.get(nm)
         if o:
             bpy.data.objects.remove(o, do_unlink=True)
@@ -775,6 +775,17 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.016, radius_root=0.00
             rr.append(0.013)
         spines.append((p, rr))
 
+    # guide hairs: one Hair Curve per clump spine (Bezier-ready control points + radius)
+    gcur = bpy.data.hair_curves.new(name + "_guides")
+    gcur.add_curves([len(p) for p, r in spines])
+    _pos = _np.concatenate([_np.asarray(p, dtype=_np.float64) for p, r in spines]).astype(_np.float32)
+    _rad = _np.concatenate([_np.asarray(r, dtype=_np.float64) for p, r in spines]).astype(_np.float32)
+    gcur.points.foreach_set("position", _pos.reshape(-1))
+    gcur.points.foreach_set("radius", _rad)
+    gob = bpy.data.objects.new(name + "_guides", gcur)
+    obj.users_collection[0].objects.link(gob)
+    gob.parent = obj
+
     def frame(t):
         t = t / (float(_np.linalg.norm(t)) + 1e-12)
         up = _np.array([0.0, 0.0, 1.0]) if abs(t[2]) < 0.9 else _np.array([1.0, 0.0, 0.0])
@@ -844,7 +855,7 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.016, radius_root=0.00
         bsdf.inputs["Roughness"].default_value = 0.55
     m.materials.append(mat)
     return {"clumps": len(spines), "strands_per_clump": n_strands,
-            "verts": len(verts), "faces": len(faces),
+            "verts": len(verts), "faces": len(faces), "guides": len(spines), "guide_points": len(gcur.points),
             "hairline_boundary_verts": int(len(bverts)), "hairline_bins": len(a0_bins),
             "a0_range_deg": [round(min(a0_bins.values()), 1), round(max(a0_bins.values()), 1)] if a0_bins else None}
 
