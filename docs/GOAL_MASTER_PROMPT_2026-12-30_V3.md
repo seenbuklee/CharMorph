@@ -1,4 +1,6 @@
 # CHARMORPH INDIAN CHARACTER MASTER PROMPT V3 (DETAILED CONTRACT AND FAILURE LEDGER)
+# SUPERSEDED AS THE WORKING GOAL 2026-12-30: see docs/PLAN_2026-12-30_GNM_CHARMORPH_V1.md.
+# This file stays as the reference atlas (facts, annotations, procedures, measurements).
 # File: /home/riju279/Documents/code/CharMorph/docs/GOAL_MASTER_PROMPT_2026-12-30_V3.md
 # Written 2026-12-30. Supersedes V2 (docs/GOAL_MASTER_PROMPT_2026-12-30_V2.md) and V1
 # (docs/GOAL_MASTER_PROMPT_2026-12-30.md). If V1, V2 and V3 disagree, V3 wins.
