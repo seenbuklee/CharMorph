@@ -1193,6 +1193,11 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
     cobj = bpy.data.objects.new(name, cur)
     obj.users_collection[0].objects.link(cobj)
     cobj.parent = obj
+    for hn in ("cm_clumps", "cm_clumps_guides"):
+        ho = bpy.data.objects.get(hn)
+        if ho is not None:
+            ho.hide_render = True
+            ho.hide_viewport = True
     groups = _hair_asset_groups(["Set Attachment Surface", "Redistribute Curve Points",
                                  "Interpolate Hair Curves", "Clump Hair Curves",
                                  "Set Hair Curve Profile"])
@@ -1214,7 +1219,7 @@ def make_children_from_guides(density=30000.0, radius=0.00012, clump=0.4,
         n_int.inputs["Density"].default_value = float(density)
         n_clu.inputs["Factor"].default_value = float(clump)
         n_pro.inputs["Radius"].default_value = float(radius)
-        n_pro.inputs["Replace Radius"].default_value = False
+        n_pro.inputs["Replace Radius"].default_value = True
         mat = None
         for m0 in bpy.data.materials:
             if m0.name.startswith("hair_"):
