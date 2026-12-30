@@ -756,8 +756,8 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
     spines = []
     for k in range(n_front):
         th = -80.0 + 160.0 * k / max(n_front - 1, 1)
-        if abs(th) < 4.0:
-            continue  # narrow centre part at the front hairline only
+        if abs(th) < 1.5:
+            continue  # hairline centre point only; the part opens on either side of it
         if abs(th) < 9.0:
             th = 5.5 if th >= 0 else -5.5
         # hairline contour: peak at the centre part, curving down toward the temples, small jitter
@@ -765,11 +765,6 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         p, rr = arc(th, a0k, 122.0, steps=steps_front)
         if p:
             spines.append(finish(p, rr, k))
-    # centre cross-over: strands rooted at the part edge that cross over the vertex to close the apex
-    for thc in (0.0, 2.5, -2.5):
-        p, rr = arc(thc, a0_front + 3.0, 122.0, steps=steps_front)
-        if p:
-            spines.append(finish(p, rr, 0))
     for sgn in (1.0, -1.0):
         for j in range(n_side):
             th = sgn * (74.0 + 40.0 * j / max(n_side - 1, 1))
