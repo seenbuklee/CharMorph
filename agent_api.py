@@ -1553,6 +1553,7 @@ def hair_areal_coverage(target="cm_children_py", az_range=(70.0, 130.0), el_rang
     azs = _np.arange(az_range[0], az_range[1], step)
     els = _np.arange(el_range[0], el_range[1], step)
     bins = {}
+    cells = {}
     total = 0; hit_n = 0
     for el in els:
         e = _np.radians(el)
@@ -1585,11 +1586,18 @@ def hair_areal_coverage(target="cm_children_py", az_range=(70.0, 130.0), el_rang
             b = int(_np.floor(az / 5.0) * 5.0)
             bb = bins.setdefault(b, [0, 0])
             bb[1] += 1
+            ck = (b, int(_np.floor(el / 5.0) * 5.0))
+            cc = cells.setdefault(ck, [0, 0])
+            cc[1] += 1
             if ok:
                 hit_n += 1
                 bb[0] += 1
+                cc[0] += 1
+    worst = sorted([[list(k), round(100.0 * v[0] / max(v[1], 1), 1), v[1]]
+                    for k, v in cells.items() if v[1] >= 10], key=lambda x: x[1])
     out = {"skin_points": total, "covered": hit_n, "covered_pct": round(100.0 * hit_n / max(total, 1), 1),
-           "by_az_bin": {str(k): round(100.0 * v[0] / max(v[1], 1), 1) for k, v in sorted(bins.items())}}
+           "by_az_bin": {str(k): round(100.0 * v[0] / max(v[1], 1), 1) for k, v in sorted(bins.items())},
+           "worst_cells_az_el_pct": worst[:20]}
     return out
 
 
