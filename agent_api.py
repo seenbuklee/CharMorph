@@ -691,31 +691,31 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
         return _np.array([_np.sin(th) * _np.cos(al), -_np.cos(th) * _np.cos(al), _np.sin(al)])
 
     def arc(theta, a0, a1, steps=9):
-        """Reference flow: rise from the hairline to the crown keeping azimuth, then sweep
-        BACK over the crown and down the occiput to the bun (azimuth -> 180 during descent).
-        Lift only in the front/crown rise, scaled by cos(theta) so sides stay close."""
+        """Great-circle comb: every strand travels along the scalp surface from its root
+        (theta, a0) to the bun direction (_dT), like hair combed back. No fixed crown pole,
+        no azimuth hold at the front. Lift only where the strand is on the front/top."""
         pts, rr = [], []
-        tT = 180.0 if theta >= 0 else -180.0
-        lf = max(0.0, float(_np.cos(_np.radians(theta))))
+        v0 = sph(theta, a0)
+        v1 = _np.asarray(_dT, dtype=_np.float64)
+        v1 = v1 / (float(_np.linalg.norm(v1)) + 1e-12)
+        cosw = float(_np.clip(_np.dot(v0, v1), -1.0, 1.0))
+        omega = float(_np.arccos(cosw))
         for i in range(steps):
             t = i / (steps - 1)
-            if t < 0.30:
-                u = t / 0.30
-                ang = a0 + (86.0 - a0) * (u * u)
-                th_i = theta
-                lift = 0.006 * lf * (float(_np.sin(_np.pi * u)) ** 1.2) * (0.35 + 0.65 * u)
+            if omega < 1e-4:
+                v = v0
             else:
-                v = (t - 0.30) / 0.70
-                sv = v * v * (3.0 - 2.0 * v)
-                ang = 86.0 + (alT - 86.0) * sv
-                th_i = theta + (tT - theta) * sv
-                lift = 0.0
-            r = ray_len(sph(th_i, ang))
+                v = (float(_np.sin((1.0 - t) * omega)) * v0 + float(_np.sin(t * omega)) * v1) / float(_np.sin(omega))
+            v = v / (float(_np.linalg.norm(v)) + 1e-12)
+            th_i = float(_np.degrees(_np.arctan2(v[0], -v[1])))
+            r = ray_len(v)
             if r is None:
                 continue
             rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
                 if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
-            pts.append(_np.array([cx, cy, C.z]) + sph(th_i, ang) * (r + rad * 0.85 + lift))
+            lf = max(0.0, float(_np.cos(_np.radians(th_i)))) * max(0.0, float(v[2]))
+            lift = 0.007 * lf * (float(_np.sin(_np.pi * t)) ** 0.9)
+            pts.append(_np.array([cx, cy, C.z]) + v * (r + rad * 0.85 + lift))
             rr.append(rad)
         return pts, rr
 
