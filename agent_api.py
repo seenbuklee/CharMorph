@@ -2262,3 +2262,118 @@ def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
             "res": int(res), "samples": int(samples), "yaw": yaw_deg,
             "engine": str(engine).upper()}
 
+
+def render_compare(path, yaw_deg=0.0, pitch_deg=0.0, size=0.30, res=1024, samples=32,
+                   cx=None, z_hi=None, denoise=True):
+    """Matched-view comparison render on the neutral grey studio (V3 PROC-01).
+
+    Orthographic camera aimed at the head centre, orbited by yaw (0 front, +90 character left
+    profile, -90 right profile, 180 back) and pitch (positive looks down from above, use 89
+    for a top view). Flat grey world, large soft key at camera-left above and large soft fill
+    at camera-right below, no coloured rim. Restores scene settings."""
+    import math
+    import numpy as _np
+    from mathutils import Vector
+    obj = _obj()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = ev.to_mesh()
+    co = _np.empty(len(me.vertices) * 3, dtype=_np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    mw = _np.array(obj.matrix_world)
+    co = co @ mw[:3, :3].T + mw[:3, 3]
+    ev.to_mesh_clear()
+    zmax = float(co[:, 2].max())
+    if z_hi is None:
+        z_hi = zmax + 0.03
+    if cx is None:
+        sel = co[co[:, 2] >= zmax - 0.20]
+        cx = float((sel[:, 0].min() + sel[:, 0].max()) * 0.5)
+    zc = z_hi - size * 0.42
+
+    scn = bpy.context.scene
+    saved = {"engine": scn.render.engine, "resx": scn.render.resolution_x,
+             "resy": scn.render.resolution_y, "filepath": scn.render.filepath,
+             "samples": getattr(scn.cycles, "samples", None),
+             "device": getattr(scn.cycles, "device", None), "vt": scn.view_settings.view_transform,
+             "world": scn.world, "fmt": scn.render.image_settings.file_format}
+
+    cam = bpy.data.objects.get("cm_portrait_cam")
+    if cam is None:
+        cam = bpy.data.objects.new("cm_portrait_cam", bpy.data.cameras.new("cm_portrait_cam"))
+        scn.collection.objects.link(cam)
+    ya = math.radians(yaw_deg)
+    pa = math.radians(pitch_deg)
+    d = Vector((math.sin(ya) * math.cos(pa), -math.cos(ya) * math.cos(pa), math.sin(pa)))
+    target = Vector((cx, 0.0, zc))
+    cam.location = target + d * 2.0
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = size
+    cam.data.clip_start = 0.05
+    cam.data.clip_end = 10.0
+    scn.camera = cam
+
+    # neutral lights placed relative to the front of the character (world fixed, not yawed):
+    # soft white key camera-left above, large soft fill camera-right, no rim.
+    def light(name, loc, energy, size_l):
+        lo = bpy.data.objects.get(name)
+        if lo is None:
+            lo = bpy.data.objects.new(name, bpy.data.lights.new(name, "AREA"))
+            scn.collection.objects.link(lo)
+        ld = lo.data
+        ld.shape = "DISK"
+        ld.size = size_l
+        ld.energy = energy
+        ld.color = (1.0, 1.0, 1.0)
+        lo.location = (cx + loc[0], loc[1], zc + loc[2])
+        lo.rotation_euler = (Vector((cx, 0.0, zc)) - lo.location).to_track_quat("-Z", "Y").to_euler()
+        return lo
+
+    light("cm_cmp_key", (-0.9, -1.2, 1.0), 70.0, 1.4)
+    light("cm_cmp_fill", (1.1, -1.1, 0.1), 40.0, 1.8)
+
+    w = bpy.data.worlds.get("cm_compare_world")
+    if w is None:
+        w = bpy.data.worlds.new("cm_compare_world")
+        w.use_nodes = True
+        bg = w.node_tree.nodes.get("Background")
+        bg.inputs[0].default_value = (0.50, 0.50, 0.50, 1.0)
+        bg.inputs[1].default_value = 1.0
+    scn.world = w
+
+    scn.render.engine = "CYCLES"
+    scn.cycles.device = "CPU"
+    scn.cycles.samples = int(samples)
+    scn.cycles.use_denoising = bool(denoise)
+    try:
+        scn.cycles.denoiser = "OPENIMAGEDENOISE"
+    except Exception:
+        pass
+    scn.render.resolution_x = int(res)
+    scn.render.resolution_y = int(res)
+    scn.render.resolution_percentage = 100
+    scn.render.image_settings.file_format = "PNG"
+    try:
+        scn.view_settings.view_transform = "Standard"
+        scn.view_settings.look = "None"
+    except Exception:
+        pass
+    scn.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+    scn.render.engine = saved["engine"]
+    scn.render.resolution_x = saved["resx"]
+    scn.render.resolution_y = saved["resy"]
+    scn.render.filepath = saved["filepath"]
+    if saved["samples"] is not None:
+        scn.cycles.samples = saved["samples"]
+    if saved["device"] is not None:
+        scn.cycles.device = saved["device"]
+    scn.world = saved["world"]
+    scn.view_settings.view_transform = saved["vt"]
+    scn.render.image_settings.file_format = saved["fmt"]
+    return {"path": path, "cx": round(cx, 4), "z_hi": round(z_hi, 4), "size": size,
+            "res": int(res), "samples": int(samples), "yaw": yaw_deg, "pitch": pitch_deg}
+
