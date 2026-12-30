@@ -603,8 +603,9 @@ def hair_mod_info():
     return out
 
 
-def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008,
-                     radius_tie=0.012, seg=6, name="cm_clumps", tail_len=0.16, seed=7):
+def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.016, radius_root=0.008,
+                     radius_tie=0.012, seg=10, name="cm_clumps", tail_len=0.0, seed=7,
+                     a0_front=6.0, a0_side=2.0, steps_front=44, bun_radius=0.022):
     """Clump-as-primitive blockout: each spine becomes a bundle of spindle ('ice-cream') strands.
 
     Strands: offset around the spine, tapered r(t) = r_spine * (0.25 + 0.75*sin(pi*t)^0.8),
@@ -629,6 +630,10 @@ def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008
     co = _np.empty(nv * 3, dtype=_np.float64)
     me.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
+    nrm = _np.array([v.normal[:] for v in me.vertices])
+    eidx = _np.empty(len(me.edges) * 2, dtype=_np.int32)
+    me.edges.foreach_get("vertices", eidx)
+    eidx = eidx.reshape(-1, 2)
     ev.to_mesh_clear()
     zmax = float(co[:, 2].max())
     top = co[co[:, 2] > zmax - 0.05]
@@ -638,7 +643,8 @@ def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008
 
     def ray_len(d):
         d = Vector(d).normalized()
-        res, loc, nrm, idx = obj.ray_cast(C, d)
+        # cast inward from outside so the outermost surface (scalp) is hit, never the ear from inside
+        res, loc, nrm_, idx = obj.ray_cast(C + d * 0.30, -d)
         if not res:
             return None
         return (Vector(loc) - C).length
@@ -646,6 +652,38 @@ def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008
     rb = ray_len((0.0, 1.0, -0.05))
     back = Vector((cx, cy, zmax - 0.095)) + Vector((0.0, 1.0, -0.05)).normalized() * rb
     T = _np.array([cx, back.y + 0.016, zmax - 0.150])
+    _dT = T - _np.array([cx, cy, C.z])
+    alT = float(_np.degrees(_np.arcsin(_dT[2] / (float(_np.linalg.norm(_dT)) + 1e-9))))
+    theta_T = float(_np.degrees(_np.arctan2(_dT[0], -_dT[1])))
+    # hairline boundary from mesh normals: boundary vertices of the scalp mask (normal up)
+    _hd = _np.linalg.norm(co - _np.array([cx, cy, C.z]), axis=1)
+    _ov = _np.einsum("ij,ij->i", nrm, (co - _np.array([cx, cy, C.z])) / (_hd[:, None] + 1e-12))
+    mask = (nrm[:, 2] > 0.22) & (co[:, 2] > zmax - 0.16)
+    lab = _np.where(mask, _np.arange(nv, dtype=_np.int64), -1)
+    _ea = eidx[mask[eidx[:, 0]] & mask[eidx[:, 1]]]
+    for _ in range(400):
+        if len(_ea) == 0:
+            break
+        m1 = _np.minimum(lab[_ea[:, 0]], lab[_ea[:, 1]])
+        changed = (m1 != lab[_ea[:, 0]]) | (m1 != lab[_ea[:, 1]])
+        if not changed.any():
+            break
+        lab[_ea[:, 0]] = _np.minimum(lab[_ea[:, 0]], m1)
+        lab[_ea[:, 1]] = _np.minimum(lab[_ea[:, 1]], m1)
+    _u, _c = _np.unique(lab[mask], return_counts=True)
+    tid = int(_u[_np.argmax(_c)])
+    comp = mask & (lab == tid)
+    cross_e = comp[eidx[:, 0]] != comp[eidx[:, 1]]
+    bverts = _np.unique(eidx[cross_e].reshape(-1))
+    a0_bins = {}
+    for vi in bverts:
+        p = co[vi]
+        th = _np.degrees(_np.arctan2(p[0] - cx, -(p[1] - cy)))
+        rv = p - _np.array([cx, cy, C.z])
+        al = _np.degrees(_np.arcsin(rv[2] / (float(_np.linalg.norm(rv)) + 1e-9)))
+        b = int(_np.floor((th + 180.0) / 10.0))
+        if b not in a0_bins or al < a0_bins[b]:
+            a0_bins[b] = float(al)
 
     def sph(th, al):
         th = _np.radians(th); al = _np.radians(al)
@@ -653,33 +691,89 @@ def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008
 
     def arc(theta, a0, a1, steps=9):
         pts, rr = [], []
+        b0 = int(_np.floor((theta + 180.0) / 10.0))
+        a0 = a0_bins.get(b0, a0)
         for i in range(steps):
             t = i / (steps - 1)
-            r = ray_len(sph(theta, a0 + (a1 - a0) * t))
+            if t < 0.45:
+                ang = a0 + (88.0 - a0) * (t / 0.45) + 14.0 * float(_np.sin(_np.pi * min(t / 0.45, 1.0)))
+            elif t < 0.70:
+                ang = 88.0
+            else:
+                ang = 88.0 + (alT + 6.0 - 88.0) * ((t - 0.70) / 0.30)
+            w_t = max(0.0, (t - 0.85) / 0.15)
+            tT = 180.0 if theta >= 0 else -180.0
+            th_i = theta + (tT - theta) * (w_t * w_t * (3 - 2 * w_t))
+            r = ray_len(sph(th_i, ang))
             if r is None:
                 continue
             rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
                 if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
-            pts.append(_np.array([cx, cy, C.z]) + sph(theta, a0 + (a1 - a0) * t) * (r + rad * 0.85))
+            lift = 0.012 * float(_np.sin(_np.pi * min(t / 0.45, 1.0)))
+            pts.append(_np.array([cx, cy, C.z]) + sph(th_i, ang) * (r + rad * 0.85 + lift))
             rr.append(rad)
         return pts, rr
 
-    spines = []
-    for k in range(n_front):
-        p, rr = arc(-68.0 + 136.0 * k / max(n_front - 1, 1), 34.0, 120.0)
-        if p:
-            p.append(T.copy()); rr.append(radius_tie)
+    def ear_arc(th, steps=48):
+        """Side clump: root in front of/below the ear, vertically up and over the ear rim, down behind it, back to T."""
+        s = 1.0 if th >= 0 else -1.0
+        off = 0.0 if abs(th) < 90.0 else 5.0
+        kt = [0.0, 0.18, 0.34, 0.46, 0.58, 0.70, 0.86, 1.0]
+        ka = [-20.0, -6.0, 6.0, 14.0, 4.0, -10.0, -18.0, alT + 6.0]
+        kth = [74.0 + off, 82.0 + off, 88.0 + off, 91.0 + off, 94.0 + off, 100.0 + off, 132.0 + off, 180.0]
+        pts, rr = [], []
+        for i in range(steps):
+            t = i / (steps - 1)
+            ang = float(_np.interp(t, kt, ka))
+            thz = s * float(_np.interp(t, kt, kth))
+            r = ray_len(sph(thz, ang))
+            if r is None:
+                continue
+            rad = radius_root + (radius_mid - radius_root) * float(_np.sin(_np.pi * min(t * 1.2, 1.0))) \
+                if t < 0.8 else radius_mid + (radius_tie - radius_mid) * (t - 0.8) / 0.2
+            pts.append(_np.array([cx, cy, C.z]) + sph(thz, ang) * (r + rad * 0.85))
+            rr.append(rad)
+        return pts, rr
+
+    def finish(p, rr, k):
+        p.append(T.copy()); rr.append(radius_tie)
+        if tail_len > 0:
             for j in (1, 2, 3):
                 p.append(T + _np.array([0.0, 0.010 * j, -tail_len * j / 3.0]))
                 rr.append(radius_tie * (1 - 0.25 * j / 3.0))
-            spines.append((p, rr))
-    for th in (-84.0, 84.0):
-        p, rr = arc(th, 8.0, 110.0, steps=8)
-        if p:
-            p.append(T.copy()); rr.append(radius_tie)
+        else:
             for j in (1, 2, 3):
-                p.append(T + _np.array([0.0, 0.010 * j, -tail_len * j / 3.0])); rr.append(radius_tie)
-            spines.append((p, rr))
+                a = 2 * _np.pi * (k / 5.0) + j * 2.1
+                p.append(T + bun_radius * _np.array([_np.cos(a), 0.35 + 0.25 * j, _np.sin(a)]))
+                rr.append(radius_tie * 0.9)
+        return p, rr
+
+    spines = []
+    for k in range(n_front):
+        th = -80.0 + 160.0 * k / max(n_front - 1, 1)
+        if abs(th) < 9.0:
+            continue  # centre part gap (sheet: straight centre part)
+        p, rr = arc(th, a0_front, 122.0, steps=steps_front)
+        if p:
+            spines.append(finish(p, rr, k))
+    for k, th in enumerate((-84.0, -96.0, 84.0, 96.0)):
+        p, rr = ear_arc(th)
+        if p:
+            spines.append(finish(p, rr, k))
+    # back hemisphere: rear hairline roots sweeping up over the occiput to T
+    for k, th in enumerate((100.0, 116.0, 132.0, 148.0, 164.0, 174.0, 180.0, -174.0, -164.0, -148.0, -132.0, -116.0, -100.0)):
+        p, rr = arc(th, 4.0, 112.0, steps=max(steps_front // 2, 8))
+        if p:
+            spines.append(finish(p, rr, k))
+    # bun cluster: short spiral clumps around T forming the low occiput bun
+    for b in range(6):
+        a0 = 2 * _np.pi * b / 6
+        p, rr = [], []
+        for i in range(10):
+            ang = a0 + 2.4 * i / 9.0
+            p.append(T + 0.030 * _np.array([_np.cos(ang), 0.45 + 0.25 * _np.sin(a0 + i * 0.3), _np.sin(ang)]))
+            rr.append(0.013)
+        spines.append((p, rr))
 
     def frame(t):
         t = t / (float(_np.linalg.norm(t)) + 1e-12)
@@ -690,15 +784,27 @@ def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008
     verts, faces, cols = [], [], []
     for sp, sr in spines:
         ns = len(sp)
-        base_col = (rng.random(), rng.random(), rng.random(), 1.0)
+        hue = (rng.random(), rng.random(), rng.random())
         for j in range(n_strands):
+            v = rng.uniform(0.55, 1.0)
+            base_col = (hue[0] * v, hue[1] * v, hue[2] * v, 1.0)
             phi = 2 * _np.pi * j / n_strands + rng.uniform(-0.35, 0.35)
             gap = rng.uniform(0.35, 0.75)
             taper = rng.uniform(0.75, 1.0)
             base = len(verts)
+            pb = None
             for i in range(ns):
                 a = _np.array(sp[max(i - 1, 0)]); b = _np.array(sp[min(i + 1, ns - 1)])
-                n, bv = frame(b - a)
+                t0 = b - a
+                t0 = t0 / (float(_np.linalg.norm(t0)) + 1e-12)
+                if pb is None:
+                    up0 = _np.array([0.0, 0.0, 1.0]) if abs(t0[2]) < 0.9 else _np.array([1.0, 0.0, 0.0])
+                    pb = _np.cross(t0, up0)
+                else:
+                    pb = pb - t0 * float(_np.dot(pb, t0))
+                pb = pb / (float(_np.linalg.norm(pb)) + 1e-12)
+                bv = pb
+                n = _np.cross(bv, t0)
                 tt = i / (ns - 1)
                 shape = 0.25 + 0.75 * float(_np.sin(_np.pi * tt) ** 0.8) if tt < 0.85 else 0.25 - 0.1 * (tt - 0.85) / 0.15
                 off = (sr[i] * gap) * (_np.cos(phi + 0.6 * tt) * n + _np.sin(phi + 0.6 * tt) * bv)
@@ -738,7 +844,9 @@ def make_hair_clumps(n_front=9, n_strands=5, radius_mid=0.016, radius_root=0.008
         bsdf.inputs["Roughness"].default_value = 0.55
     m.materials.append(mat)
     return {"clumps": len(spines), "strands_per_clump": n_strands,
-            "verts": len(verts), "faces": len(faces)}
+            "verts": len(verts), "faces": len(faces),
+            "hairline_boundary_verts": int(len(bverts)), "hairline_bins": len(a0_bins),
+            "a0_range_deg": [round(min(a0_bins.values()), 1), round(max(a0_bins.values()), 1)] if a0_bins else None}
 
 
 def make_hair_blockout(n_front=9, radius_root=0.012, radius_mid=0.028, radius_tie=0.018,
