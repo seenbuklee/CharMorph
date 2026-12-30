@@ -2010,6 +2010,8 @@ def render_portrait(path, cx=None, z_hi=None, size=0.55, res=900, samples=48,
     light("cm_key", (-1.45, -0.95, 0.20), 46.0, 0.90, (1.0, 0.96, 0.92))
     light("cm_fill", (1.15, -0.85, 0.00), 22.0, 1.40, (0.90, 0.94, 1.0))
     light("cm_rim", (0.50, 1.10, 0.60), 40.0, 0.60, (1.0, 0.97, 0.93))
+    # low front bounce: keeps neck/jaw (in the hair's shadow) the same tone as the lit face
+    light("cm_bounce", (0.0, -1.35, -0.22), 16.0, 1.3, (1.0, 0.95, 0.90))
 
     w = bpy.data.worlds.get("cm_studio_world")
     if w is None:
