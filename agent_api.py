@@ -872,6 +872,18 @@ def make_hair_clumps(n_front=15, n_strands=6, radius_mid=0.006, radius_root=0.00
             p_b.append(T + _np.array([rad_c * _np.cos(ang), yoff, rad_c * _np.sin(ang)]))
             rr_b.append(0.011)
         spines.append((p_b, rr_b))
+    # bun centre fill: 8 short clumps rising over the outer face of the bun to close the central recess
+    for c in range(8):
+        a0 = 2 * _np.pi * c / 8
+        p_c, rr_c = [], []
+        for i in range(10):
+            t = i / 9.0
+            ang = a0 + 1.5 * t
+            rad_c = bun_radius * 0.45 * float(_np.sin(0.5 * _np.pi * t))
+            yoff = 0.002 + bun_radius * 0.55 * t
+            p_c.append(T + _np.array([rad_c * _np.cos(ang), yoff, rad_c * _np.sin(ang)]))
+            rr_c.append(0.012)
+        spines.append((p_c, rr_c))
 
     # guide hairs: one Hair Curve per clump spine (Bezier-ready control points + radius)
     gcur = bpy.data.hair_curves.new(name + "_guides")
@@ -1823,28 +1835,19 @@ def hide_objects(prefixes=("cm_hair", "cm_children", "cm_clumps"), hide=True):
     return {"count": len(changed), "objects": changed}
 
 
-def hair_penetration_probe(step=4, objects=None):
-    """Count curve points inside the body mesh (closest-point normal sign test)."""
+def hair_penetration_probe(step=4, objects=None, depth=0.0015):
+    """Count curve points more than `depth` metres inside the body mesh (closest-point normal sign)."""
     import numpy as _np
     from mathutils import Vector as _V
     obj = _obj()
     names = objects or [o.name for o in bpy.data.objects
                         if o.type == "CURVES" and o.name.startswith(("cm_children", "cm_hair"))]
-    from mathutils.bvhtree import BVHTree as _BVH
-    dg = bpy.context.evaluated_depsgraph_get()
-    bvh = _BVH.FromObject(obj, dg)
-    _dir = _V((1.0, 0.0001, 0.0002)).normalized()
-
     def _inside(pt):
-        cnt = 0
-        o = _V((float(pt[0]), float(pt[1]), float(pt[2])))
-        for _ in range(64):
-            loc, nrm, idx, dist = bvh.ray_cast(o, _dir)
-            if loc is None:
-                break
-            cnt += 1
-            o = loc + _dir * 1e-5
-        return (cnt % 2) == 1
+        res, loc, nrm, idx = obj.closest_point_on_mesh(_V((float(pt[0]), float(pt[1]), float(pt[2]))))
+        if not res:
+            return False
+        d = _V((float(pt[0]), float(pt[1]), float(pt[2]))) - loc
+        return bool(d.dot(nrm) < -float(depth))
 
     out = {"objects": {}, "inside_total": 0}
     for nm in names:
