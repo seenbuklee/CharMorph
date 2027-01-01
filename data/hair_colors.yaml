@@ -1,0 +1,44 @@
+# Hair colours for CharMorph (hair colour enum is empty without this file).
+# Format read by hair.py apply_hair_color(): ShaderNodeBsdfHairPrincipled settings.
+Black:
+  type: ShaderNodeBsdfHairPrincipled
+  parametrization: MELANIN
+  melanin: 0.95
+  melanin_redness: 0.15
+  tint: [1, 1, 1]
+  roughness: 0.28
+  radial_roughness: 0.30
+  coat: 0.0
+  ior: 1.55
+  offset: 0.035
+  random_color: 0.12
+  random_roughness: 0.3
+  viewport_color: [0.01, 0.01, 0.01]
+DarkBrown:
+  type: ShaderNodeBsdfHairPrincipled
+  parametrization: MELANIN
+  melanin: 0.72
+  melanin_redness: 0.35
+  tint: [1, 1, 1]
+  roughness: 0.3
+  radial_roughness: 0.3
+  coat: 0.0
+  ior: 1.55
+  offset: 0.035
+  random_color: 0.12
+  random_roughness: 0.3
+  viewport_color: [0.03, 0.02, 0.01]
+Brown:
+  type: ShaderNodeBsdfHairPrincipled
+  parametrization: MELANIN
+  melanin: 0.45
+  melanin_redness: 0.5
+  tint: [1, 1, 1]
+  roughness: 0.32
+  radial_roughness: 0.3
+  coat: 0.0
+  ior: 1.55
+  offset: 0.035
+  random_color: 0.12
+  random_roughness: 0.3
+  viewport_color: [0.06, 0.04, 0.02]
